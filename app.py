@@ -3,26 +3,27 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 st.set_page_config(
-    page_title="Chiến Tranh Hiện Đại RTS",
+    page_title="Chiến Tranh Hiện Đại RTS - Phe Xanh Dương",
     page_icon="⚔️",
     layout="wide",
 )
 
+# Cấu hình 6 loại quân - Toàn bộ tông màu xanh dương (Tactical Blue)
 UNIT_CONFIG = [
-    {"key": "1", "id": "Bo_Binh", "name": "Bộ Binh", "cost": 50, "cd": 1.0, "hp": 100, "spd": 1.8, "rng": 125, "dmg": 15, "rate": 0.6, "r": 11, "color": "#4e79a7"},
-    {"key": "2", "id": "UAV", "name": "UAV Trinh Sát", "cost": 70, "cd": 1.5, "hp": 50, "spd": 3.4, "rng": 0, "dmg": 0, "rate": 99, "r": 10, "color": "#76b7b2"},
-    {"key": "3", "id": "RPG", "name": "Chống Tăng", "cost": 80, "cd": 2.0, "hp": 85, "spd": 1.5, "rng": 165, "dmg": 25, "rate": 2.4, "r": 11, "color": "#e15759"},
-    {"key": "4", "id": "Ban_Tia", "name": "Bắn Tỉa", "cost": 100, "cd": 2.5, "hp": 60, "spd": 1.6, "rng": 250, "dmg": 75, "rate": 2.8, "r": 11, "color": "#59a14f"},
-    {"key": "5", "id": "Xe_Tang", "name": "Xe Tăng", "cost": 200, "cd": 4.0, "hp": 400, "spd": 1.1, "rng": 190, "dmg": 60, "rate": 2.1, "r": 18, "color": "#3b6e4c"},
-    {"key": "6", "id": "MLRS", "name": "Pháo MLRS", "cost": 250, "cd": 5.0, "hp": 140, "spd": 1.0, "rng": 340, "dmg": 35, "rate": 4.5, "r": 16, "color": "#8c6d1f"},
+    {"key": "1", "id": "Bo_Binh", "name": "Bộ Binh", "cost": 50, "cd": 1.0, "hp": 100, "spd": 1.8, "rng": 125, "dmg": 15, "rate": 0.6, "r": 11, "color": "#2B6CB0", "accent": "#63B3ED"},
+    {"key": "2", "id": "UAV", "name": "UAV Trinh Sát", "cost": 70, "cd": 1.5, "hp": 50, "spd": 3.4, "rng": 0, "dmg": 0, "rate": 99, "r": 12, "color": "#1A365D", "accent": "#00E5FF"},
+    {"key": "3", "id": "RPG", "name": "Chống Tăng", "cost": 80, "cd": 2.0, "hp": 85, "spd": 1.5, "rng": 165, "dmg": 25, "rate": 2.4, "r": 11, "color": "#2C5282", "accent": "#4299E1"},
+    {"key": "4", "id": "Ban_Tia", "name": "Bắn Tỉa", "cost": 100, "cd": 2.5, "hp": 60, "spd": 1.6, "rng": 250, "dmg": 75, "rate": 2.8, "r": 11, "color": "#2B6CB0", "accent": "#90CDF4"},
+    {"key": "5", "id": "Xe_Tang", "name": "Xe Tăng", "cost": 200, "cd": 4.0, "hp": 400, "spd": 1.1, "rng": 190, "dmg": 60, "rate": 2.1, "r": 19, "color": "#1D4ED8", "accent": "#60A5FA"},
+    {"key": "6", "id": "MLRS", "name": "Pháo MLRS", "cost": 250, "cd": 5.0, "hp": 140, "spd": 1.0, "rng": 340, "dmg": 35, "rate": 4.5, "r": 17, "color": "#1E3A8A", "accent": "#38BDF8"},
 ]
 
 if "matches" not in st.session_state:
     st.session_state.matches = []
 
 with st.sidebar:
-    st.title("🎖️ Chỉ Huy RTS")
-    st.caption("6 binh chủng: Bộ Binh, UAV, RPG, Bắn Tỉa, Xe Tăng, MLRS.")
+    st.title("🎖️ Bộ Tư Lệnh Phe Xanh")
+    st.caption("Quân ta màu XANH DƯƠNG • Địch màu ĐỎ")
     max_pop = st.slider("Giới hạn quân số", min_value=10, max_value=40, value=20, step=5)
     income_per_sec = st.slider("Tiền cộng mỗi giây ($)", min_value=5, max_value=30, value=10, step=5)
 
@@ -38,7 +39,7 @@ with st.sidebar:
         for idx, m in enumerate(reversed(st.session_state.matches[-5:]), start=1):
             st.write(f"- Lượt gần đây #{idx}: **{m['kills']}** mục tiêu")
 
-st.markdown("### ⚔️ Chiến Tranh Hiện Đại — Real-Time Strategy")
+st.markdown("### ⚔️ Chiến Tranh Hiện Đại — Phe Ta Màu Xanh Dương (Blue Faction)")
 
 unit_json = json.dumps(UNIT_CONFIG)
 
@@ -61,48 +62,49 @@ html_game = f"""
   .wrap {{
     width: 960px;
     max-width: 100%;
-    background: #1c2228;
-    border: 2px solid #2e3740;
+    background: #141b24;
+    border: 2px solid #253344;
     border-radius: 10px;
     overflow: hidden;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
   }}
   .hud {{
     display: flex;
     justify-content: space-between;
     align-items: center;
     padding: 9px 14px;
-    background: #161b20;
-    border-bottom: 1px solid #2c353f;
+    background: #0f1620;
+    border-bottom: 1px solid #1e293b;
     font-weight: 700;
     font-size: 14px;
   }}
   .hud-left {{ display: flex; gap: 18px; }}
-  .money {{ color: #5ce68a; }}
-  .pop {{ color: #7cc4ff; }}
-  .kills {{ color: #ffd166; }}
+  .money {{ color: #60A5FA; }}
+  .pop {{ color: #93C5FD; }}
+  .kills {{ color: #F59E0B; }}
   button.reset {{
-    background: #2b343e;
+    background: #1e293b;
     color: #fff;
-    border: 1px solid #44515f;
+    border: 1px solid #334155;
     padding: 4px 10px;
     border-radius: 6px;
     cursor: pointer;
     font-weight: 600;
   }}
-  button.reset:hover {{ background: #384552; }}
-  canvas {{ display: block; width: 100%; height: auto; background: #6c8a4b; cursor: crosshair; }}
+  button.reset:hover {{ background: #2b3a50; }}
+  canvas {{ display: block; width: 100%; height: auto; background: #2d3b45; cursor: crosshair; }}
   .bar {{
     display: grid;
     grid-template-columns: repeat(6, 1fr);
     gap: 8px;
     padding: 9px;
-    background: #161b20;
-    border-top: 1px solid #2c353f;
+    background: #0f1620;
+    border-top: 1px solid #1e293b;
   }}
   .ubtn {{
     position: relative;
-    background: #232b33;
-    border: 1.5px solid #3a4654;
+    background: #152232;
+    border: 1.5px solid #254163;
     border-radius: 8px;
     padding: 7px;
     color: #fff;
@@ -112,15 +114,17 @@ html_game = f"""
     align-items: center;
     gap: 3px;
     overflow: hidden;
+    transition: all 0.1s;
   }}
-  .ubtn.disabled {{ opacity: 0.45; cursor: not-allowed; }}
-  .utop {{ width: 100%; display: flex; justify-content: space-between; font-size: 11px; color: #9fb0c2; }}
-  .uname {{ font-size: 13px; font-weight: 700; }}
-  .ucost {{ font-size: 13px; font-weight: 700; color: #5ce68a; }}
+  .ubtn:hover {{ background: #1c334e; border-color: #3b82f6; }}
+  .ubtn.disabled {{ opacity: 0.4; cursor: not-allowed; border-color: #1a2a3a; }}
+  .utop {{ width: 100%; display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; }}
+  .uname {{ font-size: 13px; font-weight: 700; color: #93C5FD; }}
+  .ucost {{ font-size: 13px; font-weight: 700; color: #60A5FA; }}
   .cd {{
-    position: absolute; inset: 0; background: rgba(10,14,18,0.72);
+    position: absolute; inset: 0; background: rgba(10,18,30,0.78);
     display: none; align-items: center; justify-content: center;
-    font-weight: 800; font-size: 14px; color: #ffd166;
+    font-weight: 800; font-size: 14px; color: #60A5FA;
   }}
 </style>
 </head>
@@ -128,9 +132,9 @@ html_game = f"""
 <div class="wrap">
   <div class="hud">
     <div class="hud-left">
-      <div class="money">TIỀN: $<span id="money">150</span> (+${income_per_sec}/s)</div>
-      <div class="pop">QUÂN SỐ: <span id="pop">0</span> / {max_pop}</div>
-      <div class="kills">ĐÃ HẠ: <span id="kills">0</span></div>
+      <div class="money">TÀI NGUYÊN: $<span id="money">150</span> (+${income_per_sec}/s)</div>
+      <div class="pop">QUÂN SỐ BLUE: <span id="pop">0</span> / {max_pop}</div>
+      <div class="kills">ĐÃ DIỆT ĐỊCH: <span id="kills">0</span></div>
     </div>
     <button class="reset" onclick="resetGame()">Chơi lại</button>
   </div>
@@ -380,64 +384,176 @@ function update(dt) {{
 function drawUnit(u, isEnemy) {{
   ctx.save();
   ctx.translate(u.x, u.y);
+  
   if (!isEnemy && u.id === "Ban_Tia" && u.idleTime > 2) ctx.globalAlpha = 0.35;
+  
+  // Vòng chọn xanh neon
   if (!isEnemy && u.selected) {{
-    ctx.beginPath(); ctx.arc(0, 0, u.r + 5, 0, Math.PI * 2);
-    ctx.strokeStyle = "#5ce68a"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, u.r + 6, 0, Math.PI * 2);
+    ctx.strokeStyle = "#38BDF8"; ctx.lineWidth = 2; ctx.stroke();
   }}
+  
   ctx.rotate(u.angle);
-  ctx.fillStyle = isEnemy ? (u.id === "Xe_Tang" ? "#9e2a2b" : "#d64545") : u.color;
-  ctx.strokeStyle = "#14181c"; ctx.lineWidth = 2;
-
-  if (u.id === "Xe_Tang") {{
-    ctx.fillRect(-u.r, -u.r*0.85, u.r*2, u.r*1.7); ctx.strokeRect(-u.r, -u.r*0.85, u.r*2, u.r*1.7);
-    ctx.fillRect(0, -3, u.r+9, 6);
-    ctx.beginPath(); ctx.arc(0, 0, u.r*0.55, 0, Math.PI*2); ctx.fill(); ctx.stroke();
-  }} else if (u.id === "MLRS") {{
-    ctx.fillRect(-u.r, -u.r*0.75, u.r*2, u.r*1.5); ctx.strokeRect(-u.r, -u.r*0.75, u.r*2, u.r*1.5);
-    ctx.fillStyle = "#2b3036"; ctx.fillRect(-u.r+3, -u.r*0.55, u.r*1.1, u.r*1.1);
-  }} else if (u.id === "UAV") {{
-    ctx.beginPath(); ctx.moveTo(-u.r, -u.r); ctx.lineTo(u.r, u.r); ctx.moveTo(u.r, -u.r); ctx.lineTo(-u.r, u.r); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI*2); ctx.fill();
+  
+  if (isEnemy) {{
+    // Địch màu đỏ
+    ctx.fillStyle = u.id === "Xe_Tang" ? "#991B1B" : "#DC2626";
+    ctx.strokeStyle = "#450A0A"; ctx.lineWidth = 2;
+    if (u.id === "Xe_Tang") {{
+      ctx.fillRect(-u.r, -u.r*0.85, u.r*2, u.r*1.7); ctx.strokeRect(-u.r, -u.r*0.85, u.r*2, u.r*1.7);
+      ctx.fillRect(0, -3, u.r+9, 6);
+      ctx.beginPath(); ctx.arc(0, 0, u.r*0.55, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    }} else {{
+      ctx.beginPath(); ctx.arc(0, 0, u.r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#22272c"; ctx.fillRect(0, -2, u.r+6, 4);
+    }}
   }} else {{
-    ctx.beginPath(); ctx.arc(0, 0, u.r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#22272c"; ctx.fillRect(0, -2, u.id === "Ban_Tia" ? u.r+12 : u.r+6, 4);
+    // Phe ta: Toàn bộ màu XANH DƯƠNG (Blue Faction)
+    ctx.fillStyle = u.color;
+    ctx.strokeStyle = "#0F172A";
+    ctx.lineWidth = 2;
+
+    if (u.id === "Bo_Binh") {{
+      // Bộ binh: Mũ tròn, balo sau, súng trường trước
+      ctx.beginPath(); ctx.arc(-3, 0, u.r - 2, 0, Math.PI*2); ctx.fill(); ctx.stroke(); // Balo
+      ctx.fillStyle = u.accent;
+      ctx.beginPath(); ctx.arc(1, 0, u.r - 2, 0, Math.PI*2); ctx.fill(); ctx.stroke(); // Mũ/Đầu
+      ctx.fillStyle = "#1E293B"; ctx.fillRect(4, -1.5, u.r + 5, 3); // Súng
+    }}
+    else if (u.id === "UAV") {{
+      // UAV Quadcopter: 4 cánh tay chữ X, 4 cánh quạt tròn mờ, camera cyan
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = u.accent;
+      ctx.beginPath();
+      ctx.moveTo(-u.r, -u.r); ctx.lineTo(u.r, u.r);
+      ctx.moveTo(u.r, -u.r); ctx.lineTo(-u.r, u.r);
+      ctx.stroke();
+      
+      // 4 cánh quạt mờ
+      ctx.strokeStyle = "rgba(147, 197, 253, 0.4)";
+      [-u.r, u.r].forEach(cx => {{
+        [-u.r, u.r].forEach(cy => {{
+          ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.stroke();
+        }});
+      }});
+      // Thân UAV
+      ctx.fillStyle = u.color;
+      ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#00E5FF"; // Đèn camera
+      ctx.beginPath(); ctx.arc(3, 0, 2, 0, Math.PI * 2); ctx.fill();
+    }}
+    else if (u.id === "RPG") {{
+      // Chống tăng RPG: Người vác ống phóng rocket lớn bất đối xứng, đầu đạn nhọn
+      ctx.beginPath(); ctx.arc(-2, 0, u.r - 1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Ống phóng RPG vác vai
+      ctx.fillStyle = "#1E3A8A";
+      ctx.fillRect(-2, 2.5, u.r + 4, 4);
+      ctx.strokeRect(-2, 2.5, u.r + 4, 4);
+      // Đầu đạn RPG nhọn
+      ctx.fillStyle = u.accent;
+      ctx.beginPath();
+      ctx.moveTo(u.r + 2, 1); ctx.lineTo(u.r + 8, 4.5); ctx.lineTo(u.r + 2, 8); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }}
+    else if (u.id === "Ban_Tia") {{
+      // Bắn tỉa: Nòng súng siêu dài + ống ngắm nhô cao, viền răng cưa ngụy trang
+      ctx.strokeStyle = "#1E293B";
+      // Viền ngụy trang
+      ctx.fillStyle = "#1D4ED8";
+      ctx.beginPath(); ctx.arc(-2, 0, u.r - 1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Nòng súng bắn tỉa siêu dài + ống ngắm
+      ctx.fillStyle = "#0F172A";
+      ctx.fillRect(0, -1.5, u.r + 14, 3);
+      ctx.fillStyle = u.accent;
+      ctx.fillRect(4, -3.5, 6, 2.5); // Kính ngắm scope
+    }}
+    else if (u.id === "Xe_Tang") {{
+      // Xe tăng: Thân xe lớn, dải xích hai bên, tháp pháo, nòng pháo dày
+      // Hai xích xe
+      ctx.fillStyle = "#0F172A";
+      ctx.fillRect(-u.r, -u.r*0.85, u.r*2, 4);
+      ctx.fillRect(-u.r, u.r*0.85 - 4, u.r*2, 4);
+      // Thân xe
+      ctx.fillStyle = u.color;
+      ctx.fillRect(-u.r + 2, -u.r*0.7, u.r*2 - 4, u.r*1.4);
+      ctx.strokeRect(-u.r + 2, -u.r*0.7, u.r*2 - 4, u.r*1.4);
+      // Tháp pháo
+      ctx.fillStyle = u.accent;
+      ctx.beginPath(); ctx.arc(0, 0, u.r*0.55, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      // Nòng pháo lớn
+      ctx.fillStyle = "#1E3A8A";
+      ctx.fillRect(0, -3.5, u.r + 11, 7);
+      ctx.strokeRect(0, -3.5, u.r + 11, 7);
+    }}
+    else if (u.id === "MLRS") {{
+      // Pháo MLRS: Cabin vuông phía trước, giàn pháo phản lực 6 ống phía sau
+      // Khung xe 6 bánh
+      ctx.fillStyle = "#0F172A";
+      ctx.fillRect(-u.r, -u.r*0.75, u.r*2, u.r*1.5);
+      ctx.strokeRect(-u.r, -u.r*0.75, u.r*2, u.r*1.5);
+      // Cabin trước
+      ctx.fillStyle = u.accent;
+      ctx.fillRect(u.r - 8, -u.r*0.6, 7, u.r*1.2);
+      ctx.strokeRect(u.r - 8, -u.r*0.6, 7, u.r*1.2);
+      // Giàn ống phóng tên lửa phía sau
+      ctx.fillStyle = u.color;
+      ctx.fillRect(-u.r + 3, -u.r*0.55, u.r*1.2, u.r*1.1);
+      ctx.strokeRect(-u.r + 3, -u.r*0.55, u.r*1.2, u.r*1.1);
+      // 6 đầu ống phóng
+      ctx.fillStyle = "#0F172A";
+      for (let ox = -u.r + 5; ox <= -u.r + 14; ox += 4) {{
+        for (let oy = -u.r * 0.35; oy <= u.r * 0.35; oy += 5) {{
+          ctx.beginPath(); ctx.arc(ox, oy, 1.2, 0, Math.PI*2); ctx.fill();
+        }}
+      }}
+    }}
   }}
+
   ctx.restore();
 
+  // Thanh máu gọn đẹp
   const w = u.r * 2.2, pct = Math.max(0, u.hp / u.maxHp);
   ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(u.x - w/2, u.y - u.r - 10, w, 4);
-  ctx.fillStyle = isEnemy ? "#ff6b6b" : "#5ce68a"; ctx.fillRect(u.x - w/2, u.y - u.r - 10, w * pct, 4);
+  ctx.fillStyle = isEnemy ? "#EF4444" : "#38BDF8"; ctx.fillRect(u.x - w/2, u.y - u.r - 10, w * pct, 4);
 }}
 
 function render() {{
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.setLineDash([8, 8]);
+  
+  // Đường ranh giới mặt trận
+  ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.setLineDash([8, 8]);
   ctx.beginPath(); ctx.moveTo(canvas.width/2, 0); ctx.lineTo(canvas.width/2, canvas.height); ctx.stroke();
   ctx.setLineDash([]);
 
+  // Hiển thị điểm đích di chuyển
   units.forEach(u => {{
     if (u.selected && u.targetX !== null) {{
       ctx.beginPath(); ctx.arc(u.targetX, u.targetY, 4, 0, Math.PI*2);
-      ctx.fillStyle = "#ffd166"; ctx.fill();
+      ctx.fillStyle = "#60A5FA"; ctx.fill();
     }}
   }});
+
   units.forEach(u => drawUnit(u, false));
   enemies.forEach(en => drawUnit(en, true));
 
+  // Đạn bay
   bullets.forEach(b => {{
     ctx.beginPath(); ctx.arc(b.x, b.y, b.splash > 0 ? 4.5 : 3, 0, Math.PI*2);
-    ctx.fillStyle = b.team === "player" ? "#ffe66d" : "#ff9f1c"; ctx.fill();
+    ctx.fillStyle = b.team === "player" ? "#60A5FA" : "#F87171"; ctx.fill();
   }});
+
+  // Nổ
   explosions.forEach(ex => {{
     ctx.beginPath(); ctx.arc(ex.x, ex.y, ex.r, 0, Math.PI*2);
-    ctx.fillStyle = `rgba(255, 130, 50, ${{ex.alpha * 0.45}})`; ctx.fill();
-    ctx.strokeStyle = `rgba(255, 210, 90, ${{ex.alpha}})`; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = `rgba(56, 189, 248, ${{ex.alpha * 0.4}})`; ctx.fill();
+    ctx.strokeStyle = `rgba(147, 197, 253, ${{ex.alpha}})`; ctx.lineWidth = 2; ctx.stroke();
   }});
+
+  // Khung kéo chuột chọn lính
   if (dragBox) {{
     const x = Math.min(dragBox.startX, dragBox.curX), y = Math.min(dragBox.startY, dragBox.curY);
     const w = Math.abs(dragBox.curX - dragBox.startX), h = Math.abs(dragBox.curY - dragBox.startY);
-    ctx.fillStyle = "rgba(92, 230, 138, 0.16)"; ctx.strokeStyle = "#5ce68a"; ctx.lineWidth = 1.5;
+    ctx.fillStyle = "rgba(56, 189, 248, 0.15)"; ctx.strokeStyle = "#38BDF8"; ctx.lineWidth = 1.5;
     ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
   }}
 }}
