@@ -1,3 +1,4 @@
+import json
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -27,7 +28,7 @@ with st.sidebar:
 
     st.divider()
     st.subheader("Ghi nhận kết quả ván")
-    kills_input = st.number_input("Số địch đã hạ", min_value=0, max_value=500, value=0)
+    kills_input = st.number_input("Số địch đã hạ", min_value=0, max_value=999, value=0)
     if st.button("Lưu lượt chơi", use_container_width=True):
         st.session_state.matches.append({"kills": int(kills_input)})
         st.success("Đã lưu kết quả!")
@@ -38,6 +39,8 @@ with st.sidebar:
             st.write(f"- Lượt gần đây #{idx}: **{m['kills']}** mục tiêu")
 
 st.markdown("### ⚔️ Chiến Tranh Hiện Đại — Real-Time Strategy")
+
+unit_json = json.dumps(UNIT_CONFIG)
 
 html_game = f"""
 <!DOCTYPE html>
@@ -57,6 +60,7 @@ html_game = f"""
   }}
   .wrap {{
     width: 960px;
+    max-width: 100%;
     background: #1c2228;
     border: 2px solid #2e3740;
     border-radius: 10px;
@@ -86,7 +90,7 @@ html_game = f"""
     font-weight: 600;
   }}
   button.reset:hover {{ background: #384552; }}
-  canvas {{ display: block; background: #6c8a4b; cursor: crosshair; }}
+  canvas {{ display: block; width: 100%; height: auto; background: #6c8a4b; cursor: crosshair; }}
   .bar {{
     display: grid;
     grid-template-columns: repeat(6, 1fr);
@@ -135,7 +139,7 @@ html_game = f"""
 </div>
 
 <script>
-const UNIT_DEFS = {UNIT_CONFIG};
+const UNIT_DEFS = {unit_json};
 const MAX_POP = {max_pop};
 const INCOME_PER_SEC = {income_per_sec};
 
@@ -153,7 +157,7 @@ UNIT_DEFS.forEach(def => {{
   btn.className = "ubtn";
   btn.id = "btn_" + def.id;
   btn.innerHTML = `
-    <div class="utop"><span>[${def.key}]</span><span>${{def.cd}}s</span></div>
+    <div class="utop"><span>[${{def.key}}]</span><span>${{def.cd}}s</span></div>
     <div class="uname">${{def.name}}</div>
     <div class="ucost">$${{def.cost}}</div>
     <div class="cd" id="cd_${{def.id}}"></div>
@@ -208,14 +212,20 @@ window.addEventListener("keydown", e => {{
 canvas.addEventListener("contextmenu", e => e.preventDefault());
 canvas.addEventListener("mousedown", e => {{
   const rect = canvas.getBoundingClientRect();
-  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
   if (e.button === 2) {{ issueMove(mx, my); return; }}
   if (e.button === 0) dragBox = {{ startX: mx, startY: my, curX: mx, curY: my }};
 }});
 canvas.addEventListener("mousemove", e => {{
   if (!dragBox) return;
   const rect = canvas.getBoundingClientRect();
-  dragBox.curX = e.clientX - rect.left; dragBox.curY = e.clientY - rect.top;
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  dragBox.curX = (e.clientX - rect.left) * scaleX;
+  dragBox.curY = (e.clientY - rect.top) * scaleY;
 }});
 canvas.addEventListener("mouseup", e => {{
   if (!dragBox || e.button !== 0) return;
