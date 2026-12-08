@@ -8,7 +8,6 @@ st.set_page_config(
     layout="wide",
 )
 
-# Cấu hình 6 loại quân - Toàn bộ tông màu xanh dương (Tactical Blue)
 UNIT_CONFIG = [
     {"key": "1", "id": "Bo_Binh", "name": "Bộ Binh", "cost": 50, "cd": 1.0, "hp": 100, "spd": 1.8, "rng": 125, "dmg": 15, "rate": 0.6, "r": 11, "color": "#2B6CB0", "accent": "#63B3ED"},
     {"key": "2", "id": "UAV", "name": "UAV Trinh Sát", "cost": 70, "cd": 1.5, "hp": 50, "spd": 3.4, "rng": 0, "dmg": 0, "rate": 99, "r": 12, "color": "#1A365D", "accent": "#00E5FF"},
@@ -24,8 +23,13 @@ if "matches" not in st.session_state:
 with st.sidebar:
     st.title("🎖️ Bộ Tư Lệnh Phe Xanh")
     st.caption("Quân ta màu XANH DƯƠNG • Địch màu ĐỎ")
-    max_pop = st.slider("Giới hạn quân số", min_value=10, max_value=40, value=20, step=5)
-    income_per_sec = st.slider("Tiền cộng mỗi giây ($)", min_value=5, max_value=30, value=10, step=5)
+    max_pop = st.slider("Giới hạn quân số ta", min_value=10, max_value=40, value=20, step=5)
+    income_per_sec = st.slider("Tiền cộng mỗi giây ($)", min_value=5, max_value=40, value=15, step=5)
+
+    st.divider()
+    st.subheader("🔥 Điều chỉnh mật độ địch")
+    enemy_spawn_interval = st.slider("Giãn cách mỗi đợt địch (giây)", min_value=1.5, max_value=8.0, value=3.2, step=0.5)
+    max_enemies = st.slider("Số quân địch tối đa trên sân", min_value=10, max_value=35, value=22, step=2)
 
     st.divider()
     st.subheader("Ghi nhận kết quả ván")
@@ -78,9 +82,10 @@ html_game = f"""
     font-weight: 700;
     font-size: 14px;
   }}
-  .hud-left {{ display: flex; gap: 18px; }}
+  .hud-left {{ display: flex; gap: 18px; flex-wrap: wrap; }}
   .money {{ color: #60A5FA; }}
   .pop {{ color: #93C5FD; }}
+  .enemy-cnt {{ color: #F87171; }}
   .kills {{ color: #F59E0B; }}
   button.reset {{
     background: #1e293b;
@@ -134,6 +139,7 @@ html_game = f"""
     <div class="hud-left">
       <div class="money">TÀI NGUYÊN: $<span id="money">150</span> (+${income_per_sec}/s)</div>
       <div class="pop">QUÂN SỐ BLUE: <span id="pop">0</span> / {max_pop}</div>
+      <div class="enemy-cnt">ĐỊCH TRÊN SÂN: <span id="enemyCount">0</span> / {max_enemies}</div>
       <div class="kills">ĐÃ DIỆT ĐỊCH: <span id="kills">0</span></div>
     </div>
     <button class="reset" onclick="resetGame()">Chơi lại</button>
@@ -146,6 +152,8 @@ html_game = f"""
 const UNIT_DEFS = {unit_json};
 const MAX_POP = {max_pop};
 const INCOME_PER_SEC = {income_per_sec};
+const ENEMY_SPAWN_INTERVAL = {enemy_spawn_interval};
+const MAX_ENEMIES = {max_enemies};
 
 const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
@@ -184,28 +192,64 @@ function buyUnit(id) {{
 }}
 
 function spawnEnemy(type = "Bo_Binh") {{
+  if (enemies.length >= MAX_ENEMIES) return;
   const isTank = type === "Xe_Tang";
+  const isArtillery = type === "MLRS";
+  const isRpg = type === "RPG";
+
   enemies.push({{
     id: type,
-    x: canvas.width - 85 + (Math.random() - 0.5) * 40,
-    y: canvas.height / 2 + (Math.random() - 0.5) * 150,
+    x: canvas.width - 65 - Math.random() * 55,
+    y: 65 + Math.random() * (canvas.height - 130),
     angle: Math.PI,
-    hp: isTank ? 320 : 85, maxHp: isTank ? 320 : 85,
-    spd: isTank ? 0.85 : 1.35, rng: isTank ? 175 : 120,
-    dmg: isTank ? 45 : 12, rate: isTank ? 2.4 : 0.9,
-    r: isTank ? 17 : 11, fireCd: 0
+    hp: isTank ? 320 : (isArtillery ? 130 : (isRpg ? 80 : 85)),
+    maxHp: isTank ? 320 : (isArtillery ? 130 : (isRpg ? 80 : 85)),
+    spd: isTank ? 0.9 : (isArtillery ? 0.95 : 1.45),
+    rng: isArtillery ? 310 : (isTank ? 180 : (isRpg ? 160 : 125)),
+    dmg: isTank ? 45 : (isArtillery ? 30 : (isRpg ? 35 : 12)),
+    rate: isTank ? 2.3 : (isArtillery ? 4.2 : (isRpg ? 2.5 : 0.95)),
+    r: isTank ? 17 : (isArtillery ? 15 : 11),
+    fireCd: 0.4 + Math.random() * 0.6
   }});
+}}
+
+function spawnEnemyWave() {{
+  const available = MAX_ENEMIES - enemies.length;
+  if (available <= 0) return;
+
+  // Sinh theo cụm 2-4 quân mỗi đợt để tạo sức ép rõ rệt
+  const desiredBatch = 2 + Math.floor(Math.random() * 3);
+  const batchSize = Math.min(available, desiredBatch);
+
+  for (let i = 0; i < batchSize; i++) {{
+    const roll = Math.random();
+    if (roll < 0.45) {{
+      spawnEnemy("Bo_Binh");
+    }} else if (roll < 0.72) {{
+      spawnEnemy("RPG");
+    }} else if (roll < 0.90) {{
+      spawnEnemy("Xe_Tang");
+    }} else {{
+      spawnEnemy("MLRS");
+    }}
+  }}
 }}
 
 function resetGame() {{
   money = 150; kills = 0; incomeTimer = 0; enemyTimer = 0;
   units = []; enemies = []; bullets = []; explosions = []; dragBox = null;
   UNIT_DEFS.forEach(d => cooldowns[d.id] = 0);
+
   for (let i = 0; i < 2; i++) {{
     const def = UNIT_DEFS[0];
     units.push({{ ...def, maxHp: def.hp, x: 110, y: canvas.height/2 - 20 + i*40, angle: 0, selected: false, targetX: null, targetY: null, fireCd: 0, idleTime: 0 }});
-    spawnEnemy("Bo_Binh");
   }}
+
+  // Khởi đầu có sẵn một đội hình địch dàn trận để giao tranh ngay
+  spawnEnemy("Bo_Binh");
+  spawnEnemy("Bo_Binh");
+  spawnEnemy("RPG");
+  spawnEnemy("Xe_Tang");
 }}
 
 window.addEventListener("keydown", e => {{
@@ -268,9 +312,9 @@ function update(dt) {{
   if (incomeTimer >= 1) {{ incomeTimer -= 1; money += INCOME_PER_SEC; }}
 
   enemyTimer += dt;
-  if (enemyTimer >= 7 && enemies.length < 10) {{
+  if (enemyTimer >= ENEMY_SPAWN_INTERVAL) {{
     enemyTimer = 0;
-    spawnEnemy(Math.random() < 0.25 ? "Xe_Tang" : "Bo_Binh");
+    spawnEnemyWave();
   }}
 
   for (const k in cooldowns) if (cooldowns[k] > 0) cooldowns[k] = Math.max(0, cooldowns[k] - dt);
@@ -317,7 +361,7 @@ function update(dt) {{
       en.angle = Math.atan2(nearest.y - en.y, nearest.x - en.x);
       if (en.fireCd <= 0) {{
         en.fireCd = en.rate;
-        bullets.push({{ team: "enemy", ownerId: en.id, x: en.x, y: en.y, angle: en.angle, dmg: en.dmg, speed: 7.5, splash: 0, targetX: null, targetY: null, life: 65 }});
+        bullets.push({{ team: "enemy", ownerId: en.id, x: en.x, y: en.y, angle: en.angle, dmg: en.dmg, speed: 7.5, splash: en.id === "MLRS" ? 30 : 0, targetX: null, targetY: null, life: 65 }});
       }}
     }} else {{
       const gx = nearest ? nearest.x : canvas.width / 2, gy = nearest ? nearest.y : canvas.height / 2;
@@ -369,6 +413,7 @@ function update(dt) {{
 
   document.getElementById("money").textContent = money;
   document.getElementById("pop").textContent = units.length;
+  document.getElementById("enemyCount").textContent = enemies.length;
   document.getElementById("kills").textContent = kills;
 
   UNIT_DEFS.forEach(def => {{
@@ -384,122 +429,101 @@ function update(dt) {{
 function drawUnit(u, isEnemy) {{
   ctx.save();
   ctx.translate(u.x, u.y);
-  
+
   if (!isEnemy && u.id === "Ban_Tia" && u.idleTime > 2) ctx.globalAlpha = 0.35;
-  
-  // Vòng chọn xanh neon
+
   if (!isEnemy && u.selected) {{
     ctx.beginPath(); ctx.arc(0, 0, u.r + 6, 0, Math.PI * 2);
     ctx.strokeStyle = "#38BDF8"; ctx.lineWidth = 2; ctx.stroke();
   }}
-  
+
   ctx.rotate(u.angle);
-  
+
   if (isEnemy) {{
-    // Địch màu đỏ
     ctx.fillStyle = u.id === "Xe_Tang" ? "#991B1B" : "#DC2626";
     ctx.strokeStyle = "#450A0A"; ctx.lineWidth = 2;
     if (u.id === "Xe_Tang") {{
       ctx.fillRect(-u.r, -u.r*0.85, u.r*2, u.r*1.7); ctx.strokeRect(-u.r, -u.r*0.85, u.r*2, u.r*1.7);
       ctx.fillRect(0, -3, u.r+9, 6);
       ctx.beginPath(); ctx.arc(0, 0, u.r*0.55, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    }} else if (u.id === "MLRS") {{
+      ctx.fillRect(-u.r, -u.r*0.75, u.r*2, u.r*1.5); ctx.strokeRect(-u.r, -u.r*0.75, u.r*2, u.r*1.5);
+      ctx.fillStyle = "#7F1D1D"; ctx.fillRect(-u.r+3, -u.r*0.55, u.r*1.1, u.r*1.1);
     }} else {{
       ctx.beginPath(); ctx.arc(0, 0, u.r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#22272c"; ctx.fillRect(0, -2, u.r+6, 4);
+      ctx.fillStyle = "#22272c"; ctx.fillRect(0, -2, u.id === "RPG" ? u.r+10 : u.r+6, 4);
     }}
   }} else {{
-    // Phe ta: Toàn bộ màu XANH DƯƠNG (Blue Faction)
     ctx.fillStyle = u.color;
     ctx.strokeStyle = "#0F172A";
     ctx.lineWidth = 2;
 
     if (u.id === "Bo_Binh") {{
-      // Bộ binh: Mũ tròn, balo sau, súng trường trước
-      ctx.beginPath(); ctx.arc(-3, 0, u.r - 2, 0, Math.PI*2); ctx.fill(); ctx.stroke(); // Balo
+      ctx.beginPath(); ctx.arc(-3, 0, u.r - 2, 0, Math.PI*2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = u.accent;
-      ctx.beginPath(); ctx.arc(1, 0, u.r - 2, 0, Math.PI*2); ctx.fill(); ctx.stroke(); // Mũ/Đầu
-      ctx.fillStyle = "#1E293B"; ctx.fillRect(4, -1.5, u.r + 5, 3); // Súng
+      ctx.beginPath(); ctx.arc(1, 0, u.r - 2, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#1E293B"; ctx.fillRect(4, -1.5, u.r + 5, 3);
     }}
     else if (u.id === "UAV") {{
-      // UAV Quadcopter: 4 cánh tay chữ X, 4 cánh quạt tròn mờ, camera cyan
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = u.accent;
       ctx.beginPath();
       ctx.moveTo(-u.r, -u.r); ctx.lineTo(u.r, u.r);
       ctx.moveTo(u.r, -u.r); ctx.lineTo(-u.r, u.r);
       ctx.stroke();
-      
-      // 4 cánh quạt mờ
       ctx.strokeStyle = "rgba(147, 197, 253, 0.4)";
       [-u.r, u.r].forEach(cx => {{
         [-u.r, u.r].forEach(cy => {{
           ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.stroke();
         }});
       }});
-      // Thân UAV
       ctx.fillStyle = u.color;
       ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#00E5FF"; // Đèn camera
+      ctx.fillStyle = "#00E5FF";
       ctx.beginPath(); ctx.arc(3, 0, 2, 0, Math.PI * 2); ctx.fill();
     }}
     else if (u.id === "RPG") {{
-      // Chống tăng RPG: Người vác ống phóng rocket lớn bất đối xứng, đầu đạn nhọn
-      ctx.beginPath(); ctx.arc(-2, 0, u.r - 1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      // Ống phóng RPG vác vai
+      ctx.beginPath(); ctx.arc(-2, 0, u.r - 1, 0, Math.PI*2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#1E3A8A";
       ctx.fillRect(-2, 2.5, u.r + 4, 4);
       ctx.strokeRect(-2, 2.5, u.r + 4, 4);
-      // Đầu đạn RPG nhọn
       ctx.fillStyle = u.accent;
       ctx.beginPath();
       ctx.moveTo(u.r + 2, 1); ctx.lineTo(u.r + 8, 4.5); ctx.lineTo(u.r + 2, 8); ctx.closePath();
       ctx.fill(); ctx.stroke();
     }}
     else if (u.id === "Ban_Tia") {{
-      // Bắn tỉa: Nòng súng siêu dài + ống ngắm nhô cao, viền răng cưa ngụy trang
       ctx.strokeStyle = "#1E293B";
-      // Viền ngụy trang
       ctx.fillStyle = "#1D4ED8";
       ctx.beginPath(); ctx.arc(-2, 0, u.r - 1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      // Nòng súng bắn tỉa siêu dài + ống ngắm
       ctx.fillStyle = "#0F172A";
       ctx.fillRect(0, -1.5, u.r + 14, 3);
       ctx.fillStyle = u.accent;
-      ctx.fillRect(4, -3.5, 6, 2.5); // Kính ngắm scope
+      ctx.fillRect(4, -3.5, 6, 2.5);
     }}
     else if (u.id === "Xe_Tang") {{
-      // Xe tăng: Thân xe lớn, dải xích hai bên, tháp pháo, nòng pháo dày
-      // Hai xích xe
       ctx.fillStyle = "#0F172A";
       ctx.fillRect(-u.r, -u.r*0.85, u.r*2, 4);
       ctx.fillRect(-u.r, u.r*0.85 - 4, u.r*2, 4);
-      // Thân xe
       ctx.fillStyle = u.color;
       ctx.fillRect(-u.r + 2, -u.r*0.7, u.r*2 - 4, u.r*1.4);
       ctx.strokeRect(-u.r + 2, -u.r*0.7, u.r*2 - 4, u.r*1.4);
-      // Tháp pháo
       ctx.fillStyle = u.accent;
       ctx.beginPath(); ctx.arc(0, 0, u.r*0.55, 0, Math.PI*2); ctx.fill(); ctx.stroke();
-      // Nòng pháo lớn
       ctx.fillStyle = "#1E3A8A";
       ctx.fillRect(0, -3.5, u.r + 11, 7);
       ctx.strokeRect(0, -3.5, u.r + 11, 7);
     }}
     else if (u.id === "MLRS") {{
-      // Pháo MLRS: Cabin vuông phía trước, giàn pháo phản lực 6 ống phía sau
-      // Khung xe 6 bánh
       ctx.fillStyle = "#0F172A";
       ctx.fillRect(-u.r, -u.r*0.75, u.r*2, u.r*1.5);
       ctx.strokeRect(-u.r, -u.r*0.75, u.r*2, u.r*1.5);
-      // Cabin trước
       ctx.fillStyle = u.accent;
       ctx.fillRect(u.r - 8, -u.r*0.6, 7, u.r*1.2);
       ctx.strokeRect(u.r - 8, -u.r*0.6, 7, u.r*1.2);
-      // Giàn ống phóng tên lửa phía sau
       ctx.fillStyle = u.color;
       ctx.fillRect(-u.r + 3, -u.r*0.55, u.r*1.2, u.r*1.1);
       ctx.strokeRect(-u.r + 3, -u.r*0.55, u.r*1.2, u.r*1.1);
-      // 6 đầu ống phóng
       ctx.fillStyle = "#0F172A";
       for (let ox = -u.r + 5; ox <= -u.r + 14; ox += 4) {{
         for (let oy = -u.r * 0.35; oy <= u.r * 0.35; oy += 5) {{
@@ -511,7 +535,6 @@ function drawUnit(u, isEnemy) {{
 
   ctx.restore();
 
-  // Thanh máu gọn đẹp
   const w = u.r * 2.2, pct = Math.max(0, u.hp / u.maxHp);
   ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(u.x - w/2, u.y - u.r - 10, w, 4);
   ctx.fillStyle = isEnemy ? "#EF4444" : "#38BDF8"; ctx.fillRect(u.x - w/2, u.y - u.r - 10, w * pct, 4);
@@ -519,13 +542,10 @@ function drawUnit(u, isEnemy) {{
 
 function render() {{
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  
-  // Đường ranh giới mặt trận
   ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.setLineDash([8, 8]);
   ctx.beginPath(); ctx.moveTo(canvas.width/2, 0); ctx.lineTo(canvas.width/2, canvas.height); ctx.stroke();
   ctx.setLineDash([]);
 
-  // Hiển thị điểm đích di chuyển
   units.forEach(u => {{
     if (u.selected && u.targetX !== null) {{
       ctx.beginPath(); ctx.arc(u.targetX, u.targetY, 4, 0, Math.PI*2);
@@ -536,20 +556,17 @@ function render() {{
   units.forEach(u => drawUnit(u, false));
   enemies.forEach(en => drawUnit(en, true));
 
-  // Đạn bay
   bullets.forEach(b => {{
     ctx.beginPath(); ctx.arc(b.x, b.y, b.splash > 0 ? 4.5 : 3, 0, Math.PI*2);
     ctx.fillStyle = b.team === "player" ? "#60A5FA" : "#F87171"; ctx.fill();
   }});
 
-  // Nổ
   explosions.forEach(ex => {{
     ctx.beginPath(); ctx.arc(ex.x, ex.y, ex.r, 0, Math.PI*2);
     ctx.fillStyle = `rgba(56, 189, 248, ${{ex.alpha * 0.4}})`; ctx.fill();
     ctx.strokeStyle = `rgba(147, 197, 253, ${{ex.alpha}})`; ctx.lineWidth = 2; ctx.stroke();
   }});
 
-  // Khung kéo chuột chọn lính
   if (dragBox) {{
     const x = Math.min(dragBox.startX, dragBox.curX), y = Math.min(dragBox.startY, dragBox.curY);
     const w = Math.abs(dragBox.curX - dragBox.startX), h = Math.abs(dragBox.curY - dragBox.startY);
