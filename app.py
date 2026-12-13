@@ -17,6 +17,7 @@ DIFFICULTY_CONFIG = {
         "spawn_interval": 5.0,
         "max_enemies": 14,
         "enemy_hp_mult": 0.85,
+        "enemy_spd_mult": 1.45,
         "batch_min": 1,
         "batch_max": 2,
         "heavy_chance": 0.12,
@@ -26,6 +27,7 @@ DIFFICULTY_CONFIG = {
         "spawn_interval": 3.2,
         "max_enemies": 22,
         "enemy_hp_mult": 1.0,
+        "enemy_spd_mult": 1.65,
         "batch_min": 2,
         "batch_max": 3,
         "heavy_chance": 0.25,
@@ -35,6 +37,7 @@ DIFFICULTY_CONFIG = {
         "spawn_interval": 2.0,
         "max_enemies": 32,
         "enemy_hp_mult": 1.25,
+        "enemy_spd_mult": 1.8,
         "batch_min": 2,
         "batch_max": 4,
         "heavy_chance": 0.42,
@@ -43,12 +46,12 @@ DIFFICULTY_CONFIG = {
 }
 
 UNIT_CONFIG = [
-    {"key": "1", "id": "Bo_Binh", "name": "Bộ Binh", "cost": 50, "pop": 1, "cd": 1.0, "hp": 100, "spd": 1.8, "rng": 125, "vision": 175, "dmg": 15, "rate": 0.6, "r": 11, "color": "#2B6CB0", "accent": "#63B3ED", "canHide": True},
-    {"key": "2", "id": "UAV", "name": "UAV Trinh Sát", "cost": 70, "pop": 1, "cd": 1.5, "hp": 50, "spd": 3.4, "rng": 0, "vision": 300, "dmg": 0, "rate": 99, "r": 12, "color": "#1A365D", "accent": "#00E5FF", "canHide": False},
-    {"key": "3", "id": "RPG", "name": "Chống Tăng", "cost": 80, "pop": 1, "cd": 2.0, "hp": 85, "spd": 1.5, "rng": 165, "vision": 185, "dmg": 25, "rate": 2.4, "r": 11, "color": "#2C5282", "accent": "#4299E1", "canHide": True},
-    {"key": "4", "id": "Ban_Tia", "name": "Bắn Tỉa", "cost": 100, "pop": 2, "cd": 2.5, "hp": 60, "spd": 1.6, "rng": 265, "vision": 235, "dmg": 75, "rate": 2.8, "r": 11, "color": "#2B6CB0", "accent": "#90CDF4", "canHide": True},
-    {"key": "5", "id": "Xe_Tang", "name": "Xe Tăng", "cost": 200, "pop": 4, "cd": 4.0, "hp": 400, "spd": 1.1, "rng": 195, "vision": 190, "dmg": 60, "rate": 2.1, "r": 19, "color": "#1D4ED8", "accent": "#60A5FA", "canHide": False},
-    {"key": "6", "id": "MLRS", "name": "Pháo MLRS", "cost": 250, "pop": 5, "cd": 5.0, "hp": 140, "spd": 1.0, "rng": 355, "vision": 170, "dmg": 35, "rate": 4.5, "r": 17, "color": "#1E3A8A", "accent": "#38BDF8", "canHide": False},
+    {"key": "1", "id": "Bo_Binh", "name": "Bộ Binh", "cost": 50, "pop": 1, "cd": 1.0, "hp": 100, "spd": 3.1, "rng": 125, "vision": 175, "dmg": 15, "rate": 0.6, "r": 11, "color": "#2B6CB0", "accent": "#63B3ED", "canHide": True},
+    {"key": "2", "id": "UAV", "name": "UAV Trinh Sát", "cost": 70, "pop": 1, "cd": 1.5, "hp": 50, "spd": 5.6, "rng": 0, "vision": 300, "dmg": 0, "rate": 99, "r": 12, "color": "#1A365D", "accent": "#00E5FF", "canHide": False},
+    {"key": "3", "id": "RPG", "name": "Chống Tăng", "cost": 80, "pop": 1, "cd": 2.0, "hp": 85, "spd": 2.7, "rng": 165, "vision": 185, "dmg": 25, "rate": 2.4, "r": 11, "color": "#2C5282", "accent": "#4299E1", "canHide": True},
+    {"key": "4", "id": "Ban_Tia", "name": "Bắn Tỉa", "cost": 100, "pop": 2, "cd": 2.5, "hp": 60, "spd": 2.8, "rng": 265, "vision": 235, "dmg": 75, "rate": 2.8, "r": 11, "color": "#2B6CB0", "accent": "#90CDF4", "canHide": True},
+    {"key": "5", "id": "Xe_Tang", "name": "Xe Tăng", "cost": 200, "pop": 4, "cd": 4.0, "hp": 400, "spd": 2.0, "rng": 195, "vision": 190, "dmg": 60, "rate": 2.1, "r": 19, "color": "#1D4ED8", "accent": "#60A5FA", "canHide": False},
+    {"key": "6", "id": "MLRS", "name": "Pháo MLRS", "cost": 250, "pop": 5, "cd": 5.0, "hp": 140, "spd": 1.85, "rng": 355, "vision": 170, "dmg": 35, "rate": 4.5, "r": 17, "color": "#1E3A8A", "accent": "#38BDF8", "canHide": False},
 ]
 
 if "matches" not in st.session_state:
@@ -410,7 +413,7 @@ function makeFriendlyUnit(def, x, y) {{
     y,
     angle: 0,
     selected: false,
-    stance: "attack",
+    stance: "defend",
     hidden: false,
     targetX: null,
     targetY: null,
@@ -457,7 +460,7 @@ function syncStanceButtons() {{
   btnDef.classList.remove("active");
 
   if (selected.length === 0) {{
-    statusEl.textContent = "Chọn đơn vị rồi bấm Tấn Công [A] hoặc Phòng Thủ [D] • Bụi cây giúp bộ binh ẩn nấp";
+    statusEl.textContent = "Đơn vị mặc định PHÒNG THỦ • Chọn đơn vị rồi bấm Tấn Công [A] hoặc Phòng Thủ [D]";
     return;
   }}
 
@@ -481,9 +484,11 @@ function spawnEnemy(type = "Bo_Binh") {{
   const isArtillery = type === "MLRS";
   const isRpg = type === "RPG";
   const hpMult = DIFF.enemy_hp_mult;
+  const spdMult = DIFF.enemy_spd_mult || 1.65;
 
   const baseHp = isTank ? 320 : (isArtillery ? 130 : (isRpg ? 80 : 85));
   const scaledHp = Math.round(baseHp * hpMult);
+  const baseSpd = isTank ? 1.15 : (isArtillery ? 1.15 : (isRpg ? 1.65 : 1.85));
 
   enemies.push({{
     id: type,
@@ -496,7 +501,7 @@ function spawnEnemy(type = "Bo_Binh") {{
     angle: Math.PI,
     hp: scaledHp,
     maxHp: scaledHp,
-    spd: isTank ? 0.9 : (isArtillery ? 0.95 : 1.45),
+    spd: +(baseSpd * spdMult * 0.65).toFixed(2),
     rng: isArtillery ? 325 : (isTank ? 185 : (isRpg ? 165 : 130)),
     dmg: isTank ? 45 : (isArtillery ? 30 : (isRpg ? 35 : 12)),
     rate: isTank ? 2.3 : (isArtillery ? 4.2 : (isRpg ? 2.5 : 0.95)),
