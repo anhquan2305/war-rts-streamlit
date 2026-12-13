@@ -8,13 +8,47 @@ st.set_page_config(
     layout="wide",
 )
 
+MAX_POP = 40
+BASE_INCOME_PER_SEC = 15
+PREP_DURATION = 20.0
+
+DIFFICULTY_CONFIG = {
+    "Dễ": {
+        "spawn_interval": 5.0,
+        "max_enemies": 14,
+        "enemy_hp_mult": 0.85,
+        "batch_min": 1,
+        "batch_max": 2,
+        "heavy_chance": 0.12,
+        "desc": "Nhịp độ chậm, địch ít xe tăng — phù hợp làm quen chiến thuật."
+    },
+    "Thường": {
+        "spawn_interval": 3.2,
+        "max_enemies": 22,
+        "enemy_hp_mult": 1.0,
+        "batch_min": 2,
+        "batch_max": 3,
+        "heavy_chance": 0.25,
+        "desc": "Cân bằng giữa phòng thủ cứ điểm và tổ chức phản công."
+    },
+    "Khó": {
+        "spawn_interval": 2.0,
+        "max_enemies": 32,
+        "enemy_hp_mult": 1.25,
+        "batch_min": 2,
+        "batch_max": 4,
+        "heavy_chance": 0.42,
+        "desc": "Địch tấn công dồn dập với nhiều Xe Tăng và Pháo MLRS."
+    },
+}
+
 UNIT_CONFIG = [
-    {"key": "1", "id": "Bo_Binh", "name": "Bộ Binh", "cost": 50, "cd": 1.0, "hp": 100, "spd": 1.8, "rng": 125, "dmg": 15, "rate": 0.6, "r": 11, "color": "#2B6CB0", "accent": "#63B3ED"},
-    {"key": "2", "id": "UAV", "name": "UAV Trinh Sát", "cost": 70, "cd": 1.5, "hp": 50, "spd": 3.4, "rng": 0, "dmg": 0, "rate": 99, "r": 12, "color": "#1A365D", "accent": "#00E5FF"},
-    {"key": "3", "id": "RPG", "name": "Chống Tăng", "cost": 80, "cd": 2.0, "hp": 85, "spd": 1.5, "rng": 165, "dmg": 25, "rate": 2.4, "r": 11, "color": "#2C5282", "accent": "#4299E1"},
-    {"key": "4", "id": "Ban_Tia", "name": "Bắn Tỉa", "cost": 100, "cd": 2.5, "hp": 60, "spd": 1.6, "rng": 250, "dmg": 75, "rate": 2.8, "r": 11, "color": "#2B6CB0", "accent": "#90CDF4"},
-    {"key": "5", "id": "Xe_Tang", "name": "Xe Tăng", "cost": 200, "cd": 4.0, "hp": 400, "spd": 1.1, "rng": 190, "dmg": 60, "rate": 2.1, "r": 19, "color": "#1D4ED8", "accent": "#60A5FA"},
-    {"key": "6", "id": "MLRS", "name": "Pháo MLRS", "cost": 250, "cd": 5.0, "hp": 140, "spd": 1.0, "rng": 340, "dmg": 35, "rate": 4.5, "r": 17, "color": "#1E3A8A", "accent": "#38BDF8"},
+    {"key": "1", "id": "Bo_Binh", "name": "Bộ Binh", "cost": 50, "pop": 1, "cd": 1.0, "hp": 100, "spd": 1.8, "rng": 125, "vision": 175, "dmg": 15, "rate": 0.6, "r": 11, "color": "#2B6CB0", "accent": "#63B3ED", "canHide": True},
+    {"key": "2", "id": "UAV", "name": "UAV Trinh Sát", "cost": 70, "pop": 1, "cd": 1.5, "hp": 50, "spd": 3.4, "rng": 0, "vision": 300, "dmg": 0, "rate": 99, "r": 12, "color": "#1A365D", "accent": "#00E5FF", "canHide": False},
+    {"key": "3", "id": "RPG", "name": "Chống Tăng", "cost": 80, "pop": 1, "cd": 2.0, "hp": 85, "spd": 1.5, "rng": 165, "vision": 185, "dmg": 25, "rate": 2.4, "r": 11, "color": "#2C5282", "accent": "#4299E1", "canHide": True},
+    {"key": "4", "id": "Ban_Tia", "name": "Bắn Tỉa", "cost": 100, "pop": 2, "cd": 2.5, "hp": 60, "spd": 1.6, "rng": 265, "vision": 235, "dmg": 75, "rate": 2.8, "r": 11, "color": "#2B6CB0", "accent": "#90CDF4", "canHide": True},
+    {"key": "5", "id": "Xe_Tang", "name": "Xe Tăng", "cost": 200, "pop": 4, "cd": 4.0, "hp": 400, "spd": 1.1, "rng": 195, "vision": 190, "dmg": 60, "rate": 2.1, "r": 19, "color": "#1D4ED8", "accent": "#60A5FA", "canHide": False},
+    {"key": "6", "id": "MLRS", "name": "Pháo MLRS", "cost": 250, "pop": 5, "cd": 5.0, "hp": 140, "spd": 1.0, "rng": 355, "vision": 170, "dmg": 35, "rate": 4.5, "r": 17, "color": "#1E3A8A", "accent": "#38BDF8", "canHide": False},
 ]
 
 if "matches" not in st.session_state:
@@ -22,30 +56,42 @@ if "matches" not in st.session_state:
 
 with st.sidebar:
     st.title("🎖️ Bộ Tư Lệnh Phe Xanh")
-    st.caption("Quân ta màu XANH DƯƠNG • Địch màu ĐỎ")
-    max_pop = st.slider("Giới hạn quân số ta", min_value=10, max_value=40, value=20, step=5)
-    income_per_sec = st.slider("Tiền cộng mỗi giây ($)", min_value=5, max_value=40, value=15, step=5)
+    st.caption("Mục tiêu: Phá hủy **Nhà Chính Địch** ở cuối bản đồ để giành chiến thắng!")
 
-    st.divider()
-    st.subheader("🔥 Điều chỉnh mật độ địch")
-    enemy_spawn_interval = st.slider("Giãn cách mỗi đợt địch (giây)", min_value=1.5, max_value=8.0, value=3.2, step=0.5)
-    max_enemies = st.slider("Số quân địch tối đa trên sân", min_value=10, max_value=35, value=22, step=2)
+    difficulty = st.radio(
+        "Chọn chế độ chơi:",
+        options=["Dễ", "Thường", "Khó"],
+        index=1,
+        horizontal=True,
+    )
+    diff_cfg = DIFFICULTY_CONFIG[difficulty]
+    st.info(f"**Chế độ {difficulty}:** {diff_cfg['desc']}")
+
+    st.markdown(
+        f"**Quy tắc quân số (Tối đa {MAX_POP}):**\n"
+        "- Bộ Binh / UAV / Chống Tăng: `1` quân\n"
+        "- Bắn Tỉa: `2` quân\n"
+        "- Xe Tăng: `4` quân\n"
+        "- Pháo MLRS: `5` quân"
+    )
 
     st.divider()
     st.subheader("Ghi nhận kết quả ván")
     kills_input = st.number_input("Số địch đã hạ", min_value=0, max_value=999, value=0)
+    result_input = st.selectbox("Kết quả trận", ["Thắng", "Thua"])
     if st.button("Lưu lượt chơi", use_container_width=True):
-        st.session_state.matches.append({"kills": int(kills_input)})
+        st.session_state.matches.append({"mode": difficulty, "result": result_input, "kills": int(kills_input)})
         st.success("Đã lưu kết quả!")
 
     if st.session_state.matches:
-        st.write("**Lịch sử diệt địch:**")
+        st.write("**Lịch sử gần đây:**")
         for idx, m in enumerate(reversed(st.session_state.matches[-5:]), start=1):
-            st.write(f"- Lượt gần đây #{idx}: **{m['kills']}** mục tiêu")
+            st.write(f"- #{idx} [{m['mode']}]: **{m['result']}** ({m['kills']} địch)")
 
-st.markdown("### ⚔️ Chiến Tranh Hiện Đại — Phe Ta Màu Xanh Dương (Blue Faction)")
+st.markdown(f"### ⚔️ Chiến Tranh Hiện Đại — Chế Độ: **{difficulty}**")
 
 unit_json = json.dumps(UNIT_CONFIG)
+diff_json = json.dumps(diff_cfg)
 
 html_game = f"""
 <!DOCTYPE html>
@@ -64,7 +110,8 @@ html_game = f"""
     gap: 6px;
   }}
   .wrap {{
-    width: 960px;
+    position: relative;
+    width: 1160px;
     max-width: 100%;
     background: #141b24;
     border: 2px solid #253344;
@@ -80,13 +127,27 @@ html_game = f"""
     background: #0f1620;
     border-bottom: 1px solid #1e293b;
     font-weight: 700;
-    font-size: 14px;
+    font-size: 13px;
   }}
-  .hud-left {{ display: flex; gap: 18px; flex-wrap: wrap; }}
+  .hud-left {{ display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }}
   .money {{ color: #60A5FA; }}
   .pop {{ color: #93C5FD; }}
-  .enemy-cnt {{ color: #F87171; }}
+  .hq-hp {{ color: #38BDF8; }}
+  .enemy-hq {{ color: #F87171; }}
   .kills {{ color: #F59E0B; }}
+  .phase-badge {{
+    padding: 2px 8px;
+    border-radius: 5px;
+    font-size: 12px;
+    background: #1e3a8a;
+    color: #93C5FD;
+    border: 1px solid #3b82f6;
+  }}
+  .phase-badge.combat {{
+    background: #7f1d1d;
+    color: #fca5a5;
+    border-color: #ef4444;
+  }}
   button.reset {{
     background: #1e293b;
     color: #fff;
@@ -97,7 +158,57 @@ html_game = f"""
     font-weight: 600;
   }}
   button.reset:hover {{ background: #2b3a50; }}
-  canvas {{ display: block; width: 100%; height: auto; background: #2d3b45; cursor: crosshair; }}
+  canvas {{ display: block; width: 100%; height: auto; background: #222e36; cursor: crosshair; }}
+  .cmd-strip {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 10px;
+    background: #111822;
+    border-top: 1px solid #1e293b;
+    gap: 10px;
+    flex-wrap: wrap;
+  }}
+  .cmd-buttons {{ display: flex; gap: 8px; align-items: center; }}
+  .cmd-btn {{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 7px;
+    border: 1.5px solid #334155;
+    background: #1a2536;
+    color: #e2e8f0;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.1s;
+  }}
+  .cmd-btn:hover {{ filter: brightness(1.12); }}
+  .cmd-btn.attack {{
+    border-color: #ef4444;
+    background: #2b161b;
+    color: #fca5a5;
+  }}
+  .cmd-btn.attack.active {{
+    background: #991b1b;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.45);
+  }}
+  .cmd-btn.defend {{
+    border-color: #38bdf8;
+    background: #13283d;
+    color: #bae6fd;
+  }}
+  .cmd-btn.defend.active {{
+    background: #0369a1;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+  }}
+  .cmd-hint {{
+    font-size: 11.5px;
+    color: #94a3b8;
+  }}
   .bar {{
     display: grid;
     grid-template-columns: repeat(6, 1fr);
@@ -117,7 +228,7 @@ html_game = f"""
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
+    gap: 2px;
     overflow: hidden;
     transition: all 0.1s;
   }}
@@ -125,42 +236,108 @@ html_game = f"""
   .ubtn.disabled {{ opacity: 0.4; cursor: not-allowed; border-color: #1a2a3a; }}
   .utop {{ width: 100%; display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; }}
   .uname {{ font-size: 13px; font-weight: 700; color: #93C5FD; }}
-  .ucost {{ font-size: 13px; font-weight: 700; color: #60A5FA; }}
+  .ucost {{ font-size: 12.5px; font-weight: 700; color: #60A5FA; }}
   .cd {{
     position: absolute; inset: 0; background: rgba(10,18,30,0.78);
     display: none; align-items: center; justify-content: center;
     font-weight: 800; font-size: 14px; color: #60A5FA;
   }}
+  .overlay-end {{
+    position: absolute;
+    inset: 0;
+    background: rgba(9, 13, 22, 0.84);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    z-index: 20;
+    text-align: center;
+    padding: 20px;
+  }}
+  .overlay-end h2 {{ font-size: 32px; letter-spacing: 1px; }}
+  .overlay-end p {{ font-size: 15px; color: #cbd5e1; }}
+  .overlay-end button {{
+    background: #2563eb;
+    color: #fff;
+    border: none;
+    padding: 10px 22px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }}
+  .overlay-end button:hover {{ background: #1d4ed8; }}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="hud">
     <div class="hud-left">
-      <div class="money">TÀI NGUYÊN: $<span id="money">150</span> (+${income_per_sec}/s)</div>
-      <div class="pop">QUÂN SỐ BLUE: <span id="pop">0</span> / {max_pop}</div>
-      <div class="enemy-cnt">ĐỊCH TRÊN SÂN: <span id="enemyCount">0</span> / {max_enemies}</div>
-      <div class="kills">ĐÃ DIỆT ĐỊCH: <span id="kills">0</span></div>
+      <div class="phase-badge" id="phaseBadge">CHUẨN BỊ: 20.0s</div>
+      <div class="money">TIỀN: $<span id="money">220</span> (<span id="incomeRate">+$15/s</span>)</div>
+      <div class="pop">QUÂN SỐ: <span id="pop">0</span> / {MAX_POP}</div>
+      <div class="hq-hp">NHÀ CHÍNH TA: <span id="blueHqHp">2500</span></div>
+      <div class="enemy-hq">NHÀ CHÍNH ĐỊCH: <span id="redHqHp">2500</span></div>
+      <div class="kills">ĐÃ HẠ: <span id="kills">0</span></div>
     </div>
     <button class="reset" onclick="resetGame()">Chơi lại</button>
   </div>
-  <canvas id="c" width="960" height="490"></canvas>
+
+  <div style="position: relative;">
+    <canvas id="c" width="1160" height="620"></canvas>
+    <div class="overlay-end" id="endOverlay">
+      <h2 id="endTitle">CHIẾN THẮNG!</h2>
+      <p id="endSubtitle">Nhà chính địch đã bị phá hủy hoàn toàn.</p>
+      <button onclick="resetGame()">Chơi trận mới</button>
+    </div>
+  </div>
+
+  <div class="cmd-strip">
+    <div class="cmd-buttons">
+      <button class="cmd-btn attack" id="btnAttack" onclick="setStanceForSelected('attack')">
+        <span>⚔️ Tấn Công [A]</span>
+      </button>
+      <button class="cmd-btn defend" id="btnDefend" onclick="setStanceForSelected('defend')">
+        <span>🛡️ Phòng Thủ [D]</span>
+      </button>
+    </div>
+    <div class="cmd-hint" id="stanceStatus">
+      Bụi cây xanh giúp bộ binh ẩn nấp • Dùng UAV soi sương mù • Phá Nhà Chính địch để thắng
+    </div>
+  </div>
   <div class="bar" id="bar"></div>
 </div>
 
 <script>
 const UNIT_DEFS = {unit_json};
-const MAX_POP = {max_pop};
-const INCOME_PER_SEC = {income_per_sec};
-const ENEMY_SPAWN_INTERVAL = {enemy_spawn_interval};
-const MAX_ENEMIES = {max_enemies};
+const DIFF = {diff_json};
+const MAX_POP = {MAX_POP};
+const BASE_INCOME = {BASE_INCOME_PER_SEC};
+const PREP_DURATION = {PREP_DURATION};
+
+const ENEMY_NAMES = {{
+  "Bo_Binh": "Bộ Binh Địch",
+  "RPG": "Chống Tăng Địch",
+  "Xe_Tang": "Xe Tăng Địch",
+  "MLRS": "Pháo MLRS Địch"
+}};
 
 const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
 
-let money = 150, kills = 0, incomeTimer = 0, enemyTimer = 0;
-let units = [], enemies = [], bullets = [], explosions = [];
+const fogCanvas = document.createElement("canvas");
+fogCanvas.width = canvas.width;
+fogCanvas.height = canvas.height;
+const fogCtx = fogCanvas.getContext("2d");
+
+let money = 220, kills = 0, prepTimer = PREP_DURATION, incomeTimer = 0, enemyTimer = 0;
+let units = [], enemies = [], bullets = [], explosions = [], strongholds = [], hideSpots = [];
+let blueHQ = null, redHQ = null;
+let gameOver = false;
 let cooldowns = {{}}, dragBox = null;
+let mousePos = {{ x: -999, y: -999 }};
+let hoveredUnit = null;
 
 const bar = document.getElementById("bar");
 UNIT_DEFS.forEach(def => {{
@@ -169,7 +346,7 @@ UNIT_DEFS.forEach(def => {{
   btn.className = "ubtn";
   btn.id = "btn_" + def.id;
   btn.innerHTML = `
-    <div class="utop"><span>[${{def.key}}]</span><span>${{def.cd}}s</span></div>
+    <div class="utop"><span>[${{def.key}}] • ${{def.pop}} quân</span><span>${{def.cd}}s</span></div>
     <div class="uname">${{def.name}}</div>
     <div class="ucost">$${{def.cost}}</div>
     <div class="cd" id="cd_${{def.id}}"></div>
@@ -178,34 +355,149 @@ UNIT_DEFS.forEach(def => {{
   bar.appendChild(btn);
 }});
 
+function getUsedPop() {{
+  return units.reduce((sum, u) => sum + (u.pop || 1), 0);
+}}
+
+function initMapFeatures() {{
+  const w = canvas.width;
+  const h = canvas.height;
+
+  blueHQ = {{
+    id: "HQ_BLUE",
+    name: "Nhà Chính Phe Xanh",
+    isEnemy: false,
+    x: 76,
+    y: h / 2,
+    r: 36,
+    hp: 2500,
+    maxHp: 2500,
+    vision: 250
+  }};
+
+  redHQ = {{
+    id: "HQ_RED",
+    name: "Nhà Chính Phe Đỏ",
+    isEnemy: true,
+    x: w - 76,
+    y: h / 2,
+    r: 36,
+    hp: 2500,
+    maxHp: 2500
+  }};
+
+  strongholds = [
+    {{ id: "CP_NORTH", name: "Tiền Đồn Bắc", x: Math.round(w * 0.45), y: Math.round(h * 0.20), r: 44, progress: 0, owner: "neutral" }},
+    {{ id: "CP_MID",   name: "Trạm Tiếp Tế Trung Tâm", x: Math.round(w * 0.50), y: Math.round(h * 0.50), r: 52, progress: 0, owner: "neutral" }},
+    {{ id: "CP_SOUTH", name: "Cứ Điểm Nam", x: Math.round(w * 0.45), y: Math.round(h * 0.80), r: 44, progress: 0, owner: "neutral" }}
+  ];
+
+  hideSpots = [
+    {{ x: Math.round(w * 0.24), y: Math.round(h * 0.24), r: 46 }},
+    {{ x: Math.round(w * 0.24), y: Math.round(h * 0.76), r: 46 }},
+    {{ x: Math.round(w * 0.50), y: Math.round(h * 0.34), r: 40 }},
+    {{ x: Math.round(w * 0.50), y: Math.round(h * 0.66), r: 40 }},
+    {{ x: Math.round(w * 0.72), y: Math.round(h * 0.50), r: 48 }}
+  ];
+}}
+
+function makeFriendlyUnit(def, x, y) {{
+  return {{
+    ...def,
+    maxHp: def.hp,
+    isEnemy: false,
+    x,
+    y,
+    angle: 0,
+    selected: false,
+    stance: "attack",
+    hidden: false,
+    targetX: null,
+    targetY: null,
+    fireCd: 0,
+    idleTime: 0
+  }};
+}}
+
 function buyUnit(id) {{
+  if (gameOver) return;
   const def = UNIT_DEFS.find(u => u.id === id);
-  if (!def || cooldowns[id] > 0 || money < def.cost || units.length >= MAX_POP) return;
+  if (!def || cooldowns[id] > 0 || money < def.cost) return;
+  if (getUsedPop() + def.pop > MAX_POP) return;
+
   money -= def.cost;
   cooldowns[id] = def.cd;
-  units.push({{
-    ...def, maxHp: def.hp,
-    x: 105 + (Math.random() - 0.5) * 60,
-    y: canvas.height / 2 + (Math.random() - 0.5) * 90,
-    angle: 0, selected: false, targetX: null, targetY: null, fireCd: 0, idleTime: 0
+  units.push(makeFriendlyUnit(
+    def,
+    135 + (Math.random() - 0.5) * 55,
+    canvas.height / 2 + (Math.random() - 0.5) * 150
+  ));
+}}
+
+function setStanceForSelected(stance) {{
+  const selected = units.filter(u => u.selected);
+  if (selected.length === 0) return;
+  selected.forEach(u => {{
+    u.stance = stance;
+    if (stance === "defend") {{
+      u.targetX = null;
+      u.targetY = null;
+    }}
   }});
+  syncStanceButtons();
+}}
+
+function syncStanceButtons() {{
+  const btnAtk = document.getElementById("btnAttack");
+  const btnDef = document.getElementById("btnDefend");
+  const statusEl = document.getElementById("stanceStatus");
+  const selected = units.filter(u => u.selected);
+
+  btnAtk.classList.remove("active");
+  btnDef.classList.remove("active");
+
+  if (selected.length === 0) {{
+    statusEl.textContent = "Chọn đơn vị rồi bấm Tấn Công [A] hoặc Phòng Thủ [D] • Bụi cây giúp bộ binh ẩn nấp";
+    return;
+  }}
+
+  const atkCount = selected.filter(u => u.stance === "attack").length;
+  const defCount = selected.filter(u => u.stance === "defend").length;
+
+  if (atkCount > 0 && defCount === 0) {{
+    btnAtk.classList.add("active");
+    statusEl.textContent = `Đã chọn ${{selected.length}} đơn vị: chế độ TẤN CÔNG (tiến công & phá nhà chính địch)`;
+  }} else if (defCount > 0 && atkCount === 0) {{
+    btnDef.classList.add("active");
+    statusEl.textContent = `Đã chọn ${{selected.length}} đơn vị: chế độ PHÒNG THỦ (giữ vị trí & bắn địch vào tầm)`;
+  }} else {{
+    statusEl.textContent = `Đã chọn ${{selected.length}} đơn vị hỗn hợp (${{atkCount}} Tấn Công / ${{defCount}} Phòng Thủ)`;
+  }}
 }}
 
 function spawnEnemy(type = "Bo_Binh") {{
-  if (enemies.length >= MAX_ENEMIES) return;
+  if (enemies.length >= DIFF.max_enemies) return;
   const isTank = type === "Xe_Tang";
   const isArtillery = type === "MLRS";
   const isRpg = type === "RPG";
+  const hpMult = DIFF.enemy_hp_mult;
+
+  const baseHp = isTank ? 320 : (isArtillery ? 130 : (isRpg ? 80 : 85));
+  const scaledHp = Math.round(baseHp * hpMult);
 
   enemies.push({{
     id: type,
-    x: canvas.width - 65 - Math.random() * 55,
-    y: 65 + Math.random() * (canvas.height - 130),
+    name: ENEMY_NAMES[type] || "Quân Địch",
+    isEnemy: true,
+    canHide: !isTank && !isArtillery,
+    hidden: false,
+    x: canvas.width - 125 - Math.random() * 40,
+    y: 75 + Math.random() * (canvas.height - 150),
     angle: Math.PI,
-    hp: isTank ? 320 : (isArtillery ? 130 : (isRpg ? 80 : 85)),
-    maxHp: isTank ? 320 : (isArtillery ? 130 : (isRpg ? 80 : 85)),
+    hp: scaledHp,
+    maxHp: scaledHp,
     spd: isTank ? 0.9 : (isArtillery ? 0.95 : 1.45),
-    rng: isArtillery ? 310 : (isTank ? 180 : (isRpg ? 160 : 125)),
+    rng: isArtillery ? 325 : (isTank ? 185 : (isRpg ? 165 : 130)),
     dmg: isTank ? 45 : (isArtillery ? 30 : (isRpg ? 35 : 12)),
     rate: isTank ? 2.3 : (isArtillery ? 4.2 : (isRpg ? 2.5 : 0.95)),
     r: isTank ? 17 : (isArtillery ? 15 : 11),
@@ -214,51 +506,83 @@ function spawnEnemy(type = "Bo_Binh") {{
 }}
 
 function spawnEnemyWave() {{
-  const available = MAX_ENEMIES - enemies.length;
+  const available = DIFF.max_enemies - enemies.length;
   if (available <= 0) return;
 
-  // Sinh theo cụm 2-4 quân mỗi đợt để tạo sức ép rõ rệt
-  const desiredBatch = 2 + Math.floor(Math.random() * 3);
+  const span = DIFF.batch_max - DIFF.batch_min + 1;
+  const desiredBatch = DIFF.batch_min + Math.floor(Math.random() * span);
   const batchSize = Math.min(available, desiredBatch);
 
   for (let i = 0; i < batchSize; i++) {{
     const roll = Math.random();
-    if (roll < 0.45) {{
-      spawnEnemy("Bo_Binh");
-    }} else if (roll < 0.72) {{
+    if (roll < DIFF.heavy_chance) {{
+      spawnEnemy(Math.random() < 0.7 ? "Xe_Tang" : "MLRS");
+    }} else if (roll < DIFF.heavy_chance + 0.28) {{
       spawnEnemy("RPG");
-    }} else if (roll < 0.90) {{
-      spawnEnemy("Xe_Tang");
     }} else {{
-      spawnEnemy("MLRS");
+      spawnEnemy("Bo_Binh");
     }}
   }}
 }}
 
+function endGame(playerWon) {{
+  if (gameOver) return;
+  gameOver = true;
+  const overlay = document.getElementById("endOverlay");
+  const title = document.getElementById("endTitle");
+  const sub = document.getElementById("endSubtitle");
+
+  overlay.style.display = "flex";
+  if (playerWon) {{
+    title.textContent = "🏆 CHIẾN THẮNG!";
+    title.style.color = "#38BDF8";
+    sub.textContent = `Nhà Chính Phe Đỏ đã bị phá hủy! Tổng địch tiêu diệt: ${{kills}}.`;
+  }} else {{
+    title.textContent = "💥 THẤT BẠI!";
+    title.style.color = "#F87171";
+    sub.textContent = `Nhà Chính Phe Xanh đã bị phá hủy! Tổng địch tiêu diệt: ${{kills}}.`;
+  }}
+}}
+
 function resetGame() {{
-  money = 150; kills = 0; incomeTimer = 0; enemyTimer = 0;
-  units = []; enemies = []; bullets = []; explosions = []; dragBox = null;
+  money = 220;
+  kills = 0;
+  prepTimer = PREP_DURATION;
+  incomeTimer = 0;
+  enemyTimer = 0;
+  gameOver = false;
+  units = [];
+  enemies = [];
+  bullets = [];
+  explosions = [];
+  dragBox = null;
+  hoveredUnit = null;
+  document.getElementById("endOverlay").style.display = "none";
   UNIT_DEFS.forEach(d => cooldowns[d.id] = 0);
+  initMapFeatures();
 
   for (let i = 0; i < 2; i++) {{
     const def = UNIT_DEFS[0];
-    units.push({{ ...def, maxHp: def.hp, x: 110, y: canvas.height/2 - 20 + i*40, angle: 0, selected: false, targetX: null, targetY: null, fireCd: 0, idleTime: 0 }});
+    units.push(makeFriendlyUnit(def, 135, canvas.height / 2 - 30 + i * 60));
   }}
-
-  // Khởi đầu có sẵn một đội hình địch dàn trận để giao tranh ngay
-  spawnEnemy("Bo_Binh");
-  spawnEnemy("Bo_Binh");
-  spawnEnemy("RPG");
-  spawnEnemy("Xe_Tang");
+  syncStanceButtons();
 }}
 
 window.addEventListener("keydown", e => {{
   const def = UNIT_DEFS.find(u => u.key === e.key);
-  if (def) buyUnit(def.id);
+  if (def) {{
+    buyUnit(def.id);
+    return;
+  }}
+  const k = e.key.toLowerCase();
+  if (k === "a") setStanceForSelected("attack");
+  if (k === "d") setStanceForSelected("defend");
 }});
 
 canvas.addEventListener("contextmenu", e => e.preventDefault());
+
 canvas.addEventListener("mousedown", e => {{
+  if (gameOver) return;
   const rect = canvas.getBoundingClientRect();
   const scaleX = canvas.width / rect.width;
   const scaleY = canvas.height / rect.height;
@@ -267,16 +591,28 @@ canvas.addEventListener("mousedown", e => {{
   if (e.button === 2) {{ issueMove(mx, my); return; }}
   if (e.button === 0) dragBox = {{ startX: mx, startY: my, curX: mx, curY: my }};
 }});
+
 canvas.addEventListener("mousemove", e => {{
-  if (!dragBox) return;
   const rect = canvas.getBoundingClientRect();
   const scaleX = canvas.width / rect.width;
   const scaleY = canvas.height / rect.height;
-  dragBox.curX = (e.clientX - rect.left) * scaleX;
-  dragBox.curY = (e.clientY - rect.top) * scaleY;
+  mousePos.x = (e.clientX - rect.left) * scaleX;
+  mousePos.y = (e.clientY - rect.top) * scaleY;
+
+  if (dragBox) {{
+    dragBox.curX = mousePos.x;
+    dragBox.curY = mousePos.y;
+  }}
 }});
+
+canvas.addEventListener("mouseleave", () => {{
+  mousePos.x = -999;
+  mousePos.y = -999;
+  hoveredUnit = null;
+}});
+
 canvas.addEventListener("mouseup", e => {{
-  if (!dragBox || e.button !== 0) return;
+  if (!dragBox || e.button !== 0 || gameOver) return;
   const x1 = Math.min(dragBox.startX, dragBox.curX), y1 = Math.min(dragBox.startY, dragBox.curY);
   const x2 = Math.max(dragBox.startX, dragBox.curX), y2 = Math.max(dragBox.startY, dragBox.curY);
   if (Math.hypot(x2 - x1, y2 - y1) > 8) {{
@@ -294,6 +630,7 @@ canvas.addEventListener("mouseup", e => {{
     }}
   }}
   dragBox = null;
+  syncStanceButtons();
 }});
 
 function issueMove(tx, ty) {{
@@ -307,47 +644,182 @@ function issueMove(tx, ty) {{
 
 function dist(a, b) {{ return Math.hypot(a.x - b.x, a.y - b.y); }}
 
-function update(dt) {{
-  incomeTimer += dt;
-  if (incomeTimer >= 1) {{ incomeTimer -= 1; money += INCOME_PER_SEC; }}
+function isInsideHideSpot(x, y) {{
+  return hideSpots.some(h => Math.hypot(x - h.x, y - h.y) <= h.r);
+}}
 
-  enemyTimer += dt;
-  if (enemyTimer >= ENEMY_SPAWN_INTERVAL) {{
-    enemyTimer = 0;
-    spawnEnemyWave();
+function isRevealedToPlayer(x, y) {{
+  if (Math.hypot(x - blueHQ.x, y - blueHQ.y) <= blueHQ.vision) return true;
+  for (const cp of strongholds) {{
+    if (cp.owner === "player" && Math.hypot(x - cp.x, y - cp.y) <= cp.r + 105) return true;
   }}
+  for (const u of units) {{
+    if (Math.hypot(x - u.x, y - u.y) <= u.vision) return true;
+  }}
+  return false;
+}}
+
+function isUnitVisibleToEnemy(u) {{
+  if (!u.hidden) return true;
+  return enemies.some(en => dist(en, u) <= 55);
+}}
+
+function isEnemyVisibleToPlayer(en) {{
+  if (!isRevealedToPlayer(en.x, en.y)) return false;
+  if (!en.hidden) return true;
+  return units.some(u => dist(u, en) <= (u.id === "UAV" ? 140 : 65));
+}}
+
+function updateStealthStates() {{
+  units.forEach(u => {{
+    u.hidden = u.canHide && isInsideHideSpot(u.x, u.y);
+  }});
+  enemies.forEach(en => {{
+    en.hidden = en.canHide && isInsideHideSpot(en.x, en.y);
+  }});
+}}
+
+function updateStrongholds(dt) {{
+  strongholds.forEach(cp => {{
+    const blueIn = units.filter(u => Math.hypot(u.x - cp.x, u.y - cp.y) <= cp.r);
+    const redIn = enemies.filter(en => Math.hypot(en.x - cp.x, en.y - cp.y) <= cp.r);
+
+    if (blueIn.length > 0 && redIn.length === 0) {{
+      cp.progress = Math.min(100, cp.progress + dt * 22);
+    }} else if (redIn.length > 0 && blueIn.length === 0) {{
+      cp.progress = Math.max(-100, cp.progress - dt * 22);
+    }}
+
+    if (cp.progress >= 100) cp.owner = "player";
+    else if (cp.progress <= -100) cp.owner = "enemy";
+    else if (Math.abs(cp.progress) < 35) cp.owner = "neutral";
+
+    if (cp.owner === "player") {{
+      blueIn.forEach(u => {{
+        if (u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + dt * 4);
+      }});
+    }}
+  }});
+}}
+
+function updateHoveredUnit() {{
+  hoveredUnit = null;
+  let bestDist = Infinity;
+
+  const candidates = [blueHQ, ...units];
+  if (isRevealedToPlayer(redHQ.x, redHQ.y)) candidates.push(redHQ);
+  enemies.forEach(en => {{
+    if (isEnemyVisibleToPlayer(en)) candidates.push(en);
+  }});
+
+  for (const obj of candidates) {{
+    const d = Math.hypot(mousePos.x - obj.x, mousePos.y - obj.y);
+    if (d <= obj.r + 8 && d < bestDist) {{
+      bestDist = d;
+      hoveredUnit = obj;
+    }}
+  }}
+}}
+
+function update(dt) {{
+  if (gameOver) return;
+
+  const ownedCount = strongholds.filter(cp => cp.owner === "player").length;
+  const currentIncome = BASE_INCOME + ownedCount * 5;
+
+  incomeTimer += dt;
+  if (incomeTimer >= 1) {{
+    incomeTimer -= 1;
+    money += currentIncome;
+  }}
+
+  const phaseBadge = document.getElementById("phaseBadge");
+  if (prepTimer > 0) {{
+    prepTimer = Math.max(0, prepTimer - dt);
+    phaseBadge.textContent = `CHUẨN BỊ: ${{prepTimer.toFixed(1)}}s`;
+    phaseBadge.classList.remove("combat");
+
+    if (prepTimer === 0) {{
+      spawnEnemyWave();
+      enemyTimer = 0;
+    }}
+  }} else {{
+    phaseBadge.textContent = "GIAO TRANH";
+    phaseBadge.classList.add("combat");
+
+    enemyTimer += dt;
+    if (enemyTimer >= DIFF.spawn_interval) {{
+      enemyTimer = 0;
+      spawnEnemyWave();
+    }}
+  }}
+
+  updateStrongholds(dt);
+  updateStealthStates();
 
   for (const k in cooldowns) if (cooldowns[k] > 0) cooldowns[k] = Math.max(0, cooldowns[k] - dt);
 
   units.forEach(u => {{
     if (u.fireCd > 0) u.fireCd -= dt;
-    if (u.targetX !== null) {{
+
+    let nearestTarget = null, bestD = Infinity;
+    for (const en of enemies) {{
+      if (!isEnemyVisibleToPlayer(en)) continue;
+      const d = dist(u, en);
+      if (d < bestD) {{ bestD = d; nearestTarget = en; }}
+    }}
+
+    const redHqVisible = isRevealedToPlayer(redHQ.x, redHQ.y);
+    const distToRedHq = dist(u, redHQ);
+    if (!nearestTarget && redHqVisible && distToRedHq <= u.rng + 150) {{
+      nearestTarget = redHQ;
+      bestD = distToRedHq;
+    }}
+
+    if (u.targetX !== null && u.targetY !== null) {{
       const dx = u.targetX - u.x, dy = u.targetY - u.y, d = Math.hypot(dx, dy);
       if (d > 4) {{
         u.angle = Math.atan2(dy, dx);
         u.x += Math.cos(u.angle) * u.spd;
         u.y += Math.sin(u.angle) * u.spd;
         u.idleTime = 0;
-      }} else {{ u.targetX = null; u.targetY = null; }}
+      }} else {{
+        u.targetX = null;
+        u.targetY = null;
+      }}
+    }} else if (u.stance === "attack" && u.rng > 0 && nearestTarget && bestD > u.rng && bestD <= u.rng + 150) {{
+      u.angle = Math.atan2(nearestTarget.y - u.y, nearestTarget.x - u.x);
+      u.x += Math.cos(u.angle) * (u.spd * 0.85);
+      u.y += Math.sin(u.angle) * (u.spd * 0.85);
+      u.idleTime = 0;
     }} else {{
       u.idleTime += dt;
-      if (u.rng > 0 && enemies.length > 0) {{
-        let nearest = null, bestD = Infinity;
-        for (const en of enemies) {{ const d = dist(u, en); if (d < bestD) {{ bestD = d; nearest = en; }} }}
-        if (nearest && bestD <= u.rng && !(u.id === "MLRS" && bestD < 110)) {{
-          u.angle = Math.atan2(nearest.y - u.y, nearest.x - u.x);
-          if (u.fireCd <= 0) {{
-            u.fireCd = u.rate; u.idleTime = 0;
-            if (u.id === "MLRS") {{
-              for (let i = 0; i < 4; i++) {{
-                const jx = nearest.x + (Math.random() - 0.5) * 55;
-                const jy = nearest.y + (Math.random() - 0.5) * 55;
-                bullets.push({{ team: "player", ownerId: u.id, x: u.x, y: u.y, angle: Math.atan2(jy - u.y, jx - u.x), dmg: u.dmg, speed: 6.5, splash: 42, targetX: jx, targetY: jy, life: 65 }});
-              }}
-            }} else {{
-              bullets.push({{ team: "player", ownerId: u.id, x: u.x, y: u.y, angle: u.angle, dmg: u.dmg, speed: 9.5, splash: u.id === "RPG" ? 28 : 0, targetX: null, targetY: null, life: 65 }});
-            }}
+    }}
+
+    let shootTarget = null, shootDist = Infinity;
+    for (const en of enemies) {{
+      if (!isEnemyVisibleToPlayer(en)) continue;
+      const d = dist(u, en);
+      if (d <= u.rng && d < shootDist) {{ shootDist = d; shootTarget = en; }}
+    }}
+    if (!shootTarget && redHqVisible && distToRedHq <= u.rng + redHQ.r * 0.6) {{
+      shootTarget = redHQ;
+      shootDist = distToRedHq;
+    }}
+
+    if (u.rng > 0 && shootTarget && !(u.id === "MLRS" && shootDist < 110)) {{
+      u.angle = Math.atan2(shootTarget.y - u.y, shootTarget.x - u.x);
+      if (u.fireCd <= 0) {{
+        u.fireCd = u.rate;
+        u.idleTime = 0;
+        if (u.id === "MLRS") {{
+          for (let i = 0; i < 4; i++) {{
+            const jx = shootTarget.x + (Math.random() - 0.5) * 55;
+            const jy = shootTarget.y + (Math.random() - 0.5) * 55;
+            bullets.push({{ team: "player", ownerId: u.id, x: u.x, y: u.y, angle: Math.atan2(jy - u.y, jx - u.x), dmg: u.dmg, speed: 6.5, splash: 42, targetX: jx, targetY: jy, life: 80 }});
           }}
+        }} else {{
+          bullets.push({{ team: "player", ownerId: u.id, x: u.x, y: u.y, angle: u.angle, dmg: u.dmg, speed: 9.5, splash: u.id === "RPG" ? 28 : 0, targetX: null, targetY: null, life: 80 }});
         }}
       }}
     }}
@@ -355,16 +827,31 @@ function update(dt) {{
 
   enemies.forEach(en => {{
     if (en.fireCd > 0) en.fireCd -= dt;
+
     let nearest = null, bestD = Infinity;
-    for (const u of units) {{ const d = dist(en, u); if (d < bestD) {{ bestD = d; nearest = u; }} }}
-    if (nearest && bestD <= en.rng) {{
+    for (const u of units) {{
+      if (!isUnitVisibleToEnemy(u)) continue;
+      const d = dist(en, u);
+      if (d < bestD) {{ bestD = d; nearest = u; }}
+    }}
+
+    const distToBlueHq = dist(en, blueHQ);
+    if (!nearest || distToBlueHq < bestD) {{
+      if (distToBlueHq <= en.rng + blueHQ.r * 0.6) {{
+        nearest = blueHQ;
+        bestD = distToBlueHq;
+      }}
+    }}
+
+    if (nearest && bestD <= en.rng + (nearest === blueHQ ? blueHQ.r * 0.6 : 0)) {{
       en.angle = Math.atan2(nearest.y - en.y, nearest.x - en.x);
       if (en.fireCd <= 0) {{
         en.fireCd = en.rate;
-        bullets.push({{ team: "enemy", ownerId: en.id, x: en.x, y: en.y, angle: en.angle, dmg: en.dmg, speed: 7.5, splash: en.id === "MLRS" ? 30 : 0, targetX: null, targetY: null, life: 65 }});
+        bullets.push({{ team: "enemy", ownerId: en.id, x: en.x, y: en.y, angle: en.angle, dmg: en.dmg, speed: 7.5, splash: en.id === "MLRS" ? 30 : 0, targetX: null, targetY: null, life: 80 }});
       }}
     }} else {{
-      const gx = nearest ? nearest.x : canvas.width / 2, gy = nearest ? nearest.y : canvas.height / 2;
+      const gx = nearest ? nearest.x : blueHQ.x;
+      const gy = nearest ? nearest.y : blueHQ.y;
       en.angle = Math.atan2(gy - en.y, gx - en.x);
       en.x += Math.cos(en.angle) * en.spd;
       en.y += Math.sin(en.angle) * en.spd;
@@ -379,8 +866,13 @@ function update(dt) {{
 
     let hit = (b.targetX !== null && Math.hypot(b.x - b.targetX, b.y - b.targetY) < 10);
     if (!hit) {{
-      const pool = b.team === "player" ? enemies : units;
-      hit = pool.some(t => Math.hypot(b.x - t.x, b.y - t.y) <= t.r + 4);
+      if (b.team === "player") {{
+        hit = enemies.some(t => Math.hypot(b.x - t.x, b.y - t.y) <= t.r + 4) ||
+              Math.hypot(b.x - redHQ.x, b.y - redHQ.y) <= redHQ.r;
+      }} else {{
+        hit = units.some(t => Math.hypot(b.x - t.x, b.y - t.y) <= t.r + 4) ||
+              Math.hypot(b.x - blueHQ.x, b.y - blueHQ.y) <= blueHQ.r;
+      }}
     }}
 
     if (hit) {{
@@ -391,12 +883,18 @@ function update(dt) {{
             en.hp -= (b.ownerId === "RPG" && en.id === "Xe_Tang") ? b.dmg * 4 : b.dmg;
           }}
         }});
+        if (Math.hypot(redHQ.x - b.x, redHQ.y - b.y) <= (b.splash || redHQ.r + 6)) {{
+          redHQ.hp = Math.max(0, redHQ.hp - b.dmg);
+        }}
       }} else {{
         units.forEach(u => {{
           if (Math.hypot(u.x - b.x, u.y - b.y) <= u.r + 8) {{
             u.hp -= (u.id === "Xe_Tang" && b.ownerId === "Bo_Binh") ? 1 : b.dmg;
           }}
         }});
+        if (Math.hypot(blueHQ.x - b.x, blueHQ.y - b.y) <= (b.splash || blueHQ.r + 6)) {{
+          blueHQ.hp = Math.max(0, blueHQ.hp - b.dmg);
+        }}
       }}
       bullets.splice(i, 1);
       continue;
@@ -411,9 +909,14 @@ function update(dt) {{
   }});
   explosions = explosions.filter(ex => {{ ex.alpha -= dt * 2.5; return ex.alpha > 0; }});
 
+  updateHoveredUnit();
+
+  const usedPop = getUsedPop();
   document.getElementById("money").textContent = money;
-  document.getElementById("pop").textContent = units.length;
-  document.getElementById("enemyCount").textContent = enemies.length;
+  document.getElementById("incomeRate").textContent = `+$${{currentIncome}}/s`;
+  document.getElementById("pop").textContent = usedPop;
+  document.getElementById("blueHqHp").textContent = Math.ceil(blueHQ.hp);
+  document.getElementById("redHqHp").textContent = Math.ceil(redHQ.hp);
   document.getElementById("kills").textContent = kills;
 
   UNIT_DEFS.forEach(def => {{
@@ -422,7 +925,136 @@ function update(dt) {{
     const cd = cooldowns[def.id];
     cdEl.style.display = cd > 0 ? "flex" : "none";
     if (cd > 0) cdEl.textContent = cd.toFixed(1) + "s";
-    btn.classList.toggle("disabled", money < def.cost || units.length >= MAX_POP || cd > 0);
+    btn.classList.toggle("disabled", money < def.cost || usedPop + def.pop > MAX_POP || cd > 0);
+  }});
+
+  if (redHQ.hp <= 0) endGame(true);
+  else if (blueHQ.hp <= 0) endGame(false);
+}}
+
+function drawHideSpots() {{
+  hideSpots.forEach(h => {{
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(22, 101, 52, 0.34)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(74, 222, 128, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const offsets = [[-13, -9], [15, -7], [0, 13], [-9, 7], [11, 11]];
+    offsets.forEach(([ox, oy]) => {{
+      ctx.beginPath();
+      ctx.arc(h.x + ox, h.y + oy, 8, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(21, 128, 61, 0.55)";
+      ctx.fill();
+    }});
+
+    ctx.font = "10px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(187, 247, 208, 0.8)";
+    ctx.fillText("Ẩn nấp", h.x, h.y + 3);
+    ctx.restore();
+  }});
+}}
+
+function drawHQ(hq) {{
+  ctx.save();
+  const isBlue = !hq.isEnemy;
+  const mainColor = isBlue ? "#1D4ED8" : "#B91C1C";
+  const borderColor = isBlue ? "#60A5FA" : "#F87171";
+
+  if (hoveredUnit === hq) {{
+    ctx.beginPath();
+    ctx.arc(hq.x, hq.y, hq.r + 8, 0, Math.PI * 2);
+    ctx.strokeStyle = "#FDE047";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }}
+
+  ctx.beginPath();
+  ctx.arc(hq.x, hq.y, hq.r + 4, 0, Math.PI * 2);
+  ctx.fillStyle = isBlue ? "rgba(37, 99, 235, 0.2)" : "rgba(220, 38, 38, 0.2)";
+  ctx.fill();
+
+  ctx.fillStyle = mainColor;
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 3;
+  ctx.fillRect(hq.x - hq.r * 0.78, hq.y - hq.r * 0.78, hq.r * 1.56, hq.r * 1.56);
+  ctx.strokeRect(hq.x - hq.r * 0.78, hq.y - hq.r * 0.78, hq.r * 1.56, hq.r * 1.56);
+
+  ctx.beginPath();
+  ctx.arc(hq.x, hq.y, 13, 0, Math.PI * 2);
+  ctx.fillStyle = "#0F172A";
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.font = "bold 11px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#F8FAFC";
+  ctx.fillText(isBlue ? "NHÀ CHÍNH TA" : "NHÀ CHÍNH ĐỊCH", hq.x, hq.y - hq.r - 14);
+
+  const w = 68, pct = Math.max(0, hq.hp / hq.maxHp);
+  ctx.fillStyle = "rgba(0,0,0,0.75)";
+  ctx.fillRect(hq.x - w / 2, hq.y - hq.r - 10, w, 6);
+  ctx.fillStyle = isBlue ? "#38BDF8" : "#EF4444";
+  ctx.fillRect(hq.x - w / 2, hq.y - hq.r - 10, w * pct, 6);
+  ctx.restore();
+}}
+
+function drawStrongholds() {{
+  strongholds.forEach(cp => {{
+    ctx.save();
+    let ringColor = "rgba(148, 163, 184, 0.45)";
+    let fillColor = "rgba(148, 163, 184, 0.08)";
+    if (cp.owner === "player") {{
+      ringColor = "#38BDF8";
+      fillColor = "rgba(56, 189, 248, 0.14)";
+    }} else if (cp.owner === "enemy") {{
+      ringColor = "#EF4444";
+      fillColor = "rgba(239, 68, 68, 0.14)";
+    }}
+
+    ctx.beginPath();
+    ctx.arc(cp.x, cp.y, cp.r, 0, Math.PI * 2);
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+    ctx.strokeStyle = ringColor;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "#1E293B";
+    ctx.strokeStyle = ringColor;
+    ctx.lineWidth = 2;
+    ctx.fillRect(cp.x - 13, cp.y - 13, 26, 26);
+    ctx.strokeRect(cp.x - 13, cp.y - 13, 26, 26);
+
+    ctx.beginPath();
+    ctx.arc(cp.x, cp.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = ringColor;
+    ctx.fill();
+
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#E2E8F0";
+    ctx.fillText(cp.name, cp.x, cp.y - cp.r - 8);
+
+    const barW = 46, barH = 4;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.fillRect(cp.x - barW / 2, cp.y + 18, barW, barH);
+    if (cp.progress > 0) {{
+      ctx.fillStyle = "#38BDF8";
+      ctx.fillRect(cp.x - barW / 2, cp.y + 18, barW * (cp.progress / 100), barH);
+    }} else if (cp.progress < 0) {{
+      ctx.fillStyle = "#EF4444";
+      ctx.fillRect(cp.x - barW / 2, cp.y + 18, barW * (Math.abs(cp.progress) / 100), barH);
+    }}
+    ctx.restore();
   }});
 }}
 
@@ -430,11 +1062,21 @@ function drawUnit(u, isEnemy) {{
   ctx.save();
   ctx.translate(u.x, u.y);
 
-  if (!isEnemy && u.id === "Ban_Tia" && u.idleTime > 2) ctx.globalAlpha = 0.35;
+  if (u.hidden) ctx.globalAlpha = 0.42;
+
+  if (hoveredUnit === u) {{
+    ctx.beginPath();
+    ctx.arc(0, 0, u.r + 8, 0, Math.PI * 2);
+    ctx.strokeStyle = isEnemy ? "#FCA5A5" : "#BAE6FD";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }}
 
   if (!isEnemy && u.selected) {{
     ctx.beginPath(); ctx.arc(0, 0, u.r + 6, 0, Math.PI * 2);
-    ctx.strokeStyle = "#38BDF8"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = u.stance === "defend" ? "#38BDF8" : "#60A5FA";
+    ctx.lineWidth = 2;
+    ctx.stroke();
   }}
 
   ctx.rotate(u.angle);
@@ -535,16 +1177,98 @@ function drawUnit(u, isEnemy) {{
 
   ctx.restore();
 
+  if (!isEnemy && u.stance === "defend") {{
+    ctx.beginPath();
+    ctx.arc(u.x, u.y - u.r - 15, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#38BDF8";
+    ctx.fill();
+  }}
+
   const w = u.r * 2.2, pct = Math.max(0, u.hp / u.maxHp);
   ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(u.x - w/2, u.y - u.r - 10, w, 4);
   ctx.fillStyle = isEnemy ? "#EF4444" : "#38BDF8"; ctx.fillRect(u.x - w/2, u.y - u.r - 10, w * pct, 4);
 }}
 
+function drawFogOfWar() {{
+  fogCtx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
+  fogCtx.fillStyle = "rgba(9, 14, 22, 0.72)";
+  fogCtx.fillRect(0, 0, fogCanvas.width, fogCanvas.height);
+
+  fogCtx.globalCompositeOperation = "destination-out";
+
+  function punchHole(x, y, r) {{
+    const grad = fogCtx.createRadialGradient(x, y, r * 0.65, x, y, r);
+    grad.addColorStop(0, "rgba(0,0,0,1)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    fogCtx.fillStyle = grad;
+    fogCtx.beginPath();
+    fogCtx.arc(x, y, r, 0, Math.PI * 2);
+    fogCtx.fill();
+  }}
+
+  punchHole(blueHQ.x, blueHQ.y, blueHQ.vision);
+  strongholds.forEach(cp => {{
+    if (cp.owner === "player") punchHole(cp.x, cp.y, cp.r + 105);
+  }});
+  units.forEach(u => punchHole(u.x, u.y, u.vision));
+
+  fogCtx.globalCompositeOperation = "source-over";
+  ctx.drawImage(fogCanvas, 0, 0);
+}}
+
+function drawHoverTooltip() {{
+  if (!hoveredUnit) return;
+  const u = hoveredUnit;
+  const hpText = `Máu: ${{Math.ceil(u.hp)}} / ${{u.maxHp}}`;
+  let extraText = u.isEnemy ? "Phe Địch" : (u.stance === "defend" ? "Phòng Thủ" : "Tấn Công");
+  if (u.hidden) extraText += " • Đang ẩn nấp";
+  if (u.id === "HQ_BLUE" || u.id === "HQ_RED") extraText = "Công trình trọng yếu";
+
+  const titleText = u.name;
+
+  ctx.save();
+  ctx.font = "bold 12px system-ui, sans-serif";
+  const w1 = ctx.measureText(titleText).width;
+  ctx.font = "11px system-ui, sans-serif";
+  const w2 = Math.max(ctx.measureText(hpText).width, ctx.measureText(extraText).width);
+  const boxW = Math.max(w1, w2) + 20;
+  const boxH = 56;
+
+  let bx = u.x - boxW / 2;
+  let by = u.y - u.r - boxH - 16;
+
+  bx = Math.max(8, Math.min(canvas.width - boxW - 8, bx));
+  if (by < 8) by = u.y + u.r + 14;
+
+  ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+  ctx.strokeStyle = u.isEnemy ? "#EF4444" : "#38BDF8";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, boxW, boxH, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.font = "bold 12px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillStyle = u.isEnemy ? "#FCA5A5" : "#93C5FD";
+  ctx.fillText(titleText, bx + 10, by + 16);
+
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.fillStyle = "#F8FAFC";
+  ctx.fillText(hpText, bx + 10, by + 31);
+
+  ctx.fillStyle = u.hidden ? "#4ADE80" : (u.isEnemy ? "#FCA5A5" : "#38BDF8");
+  ctx.fillText(extraText, bx + 10, by + 46);
+  ctx.restore();
+}}
+
 function render() {{
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.setLineDash([8, 8]);
-  ctx.beginPath(); ctx.moveTo(canvas.width/2, 0); ctx.lineTo(canvas.width/2, canvas.height); ctx.stroke();
-  ctx.setLineDash([]);
+
+  drawHideSpots();
+  drawStrongholds();
+  drawHQ(blueHQ);
+  drawHQ(redHQ);
 
   units.forEach(u => {{
     if (u.selected && u.targetX !== null) {{
@@ -554,9 +1278,13 @@ function render() {{
   }});
 
   units.forEach(u => drawUnit(u, false));
-  enemies.forEach(en => drawUnit(en, true));
+
+  enemies.forEach(en => {{
+    if (isEnemyVisibleToPlayer(en)) drawUnit(en, true);
+  }});
 
   bullets.forEach(b => {{
+    if (b.team === "enemy" && !isRevealedToPlayer(b.x, b.y)) return;
     ctx.beginPath(); ctx.arc(b.x, b.y, b.splash > 0 ? 4.5 : 3, 0, Math.PI*2);
     ctx.fillStyle = b.team === "player" ? "#60A5FA" : "#F87171"; ctx.fill();
   }});
@@ -567,12 +1295,16 @@ function render() {{
     ctx.strokeStyle = `rgba(147, 197, 253, ${{ex.alpha}})`; ctx.lineWidth = 2; ctx.stroke();
   }});
 
+  drawFogOfWar();
+
   if (dragBox) {{
     const x = Math.min(dragBox.startX, dragBox.curX), y = Math.min(dragBox.startY, dragBox.curY);
     const w = Math.abs(dragBox.curX - dragBox.startX), h = Math.abs(dragBox.curY - dragBox.startY);
     ctx.fillStyle = "rgba(56, 189, 248, 0.15)"; ctx.strokeStyle = "#38BDF8"; ctx.lineWidth = 1.5;
     ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
   }}
+
+  drawHoverTooltip();
 }}
 
 let last = performance.now();
@@ -589,4 +1321,4 @@ requestAnimationFrame(loop);
 </html>
 """
 
-components.html(html_game, height=620, scrolling=False)
+components.html(html_game, height=805, scrolling=False)
