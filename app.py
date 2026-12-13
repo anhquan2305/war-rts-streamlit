@@ -9,7 +9,7 @@ st.set_page_config(
 )
 
 MAX_POP = 40
-BASE_INCOME_PER_SEC = 15
+CENTER_CP_INCOME_PER_SEC = 12
 PREP_DURATION = 20.0
 
 DIFFICULTY_CONFIG = {
@@ -52,6 +52,7 @@ UNIT_CONFIG = [
     {"key": "4", "id": "Ban_Tia", "name": "Bắn Tỉa", "cost": 100, "pop": 2, "cd": 2.5, "hp": 60, "spd": 2.8, "rng": 265, "vision": 235, "dmg": 75, "rate": 2.8, "r": 11, "color": "#2B6CB0", "accent": "#90CDF4", "canHide": True},
     {"key": "5", "id": "Xe_Tang", "name": "Xe Tăng", "cost": 200, "pop": 4, "cd": 4.0, "hp": 400, "spd": 2.0, "rng": 195, "vision": 190, "dmg": 60, "rate": 2.1, "r": 19, "color": "#1D4ED8", "accent": "#60A5FA", "canHide": False},
     {"key": "6", "id": "MLRS", "name": "Pháo MLRS", "cost": 250, "pop": 5, "cd": 5.0, "hp": 140, "spd": 1.85, "rng": 355, "vision": 170, "dmg": 35, "rate": 4.5, "r": 17, "color": "#1E3A8A", "accent": "#38BDF8", "canHide": False},
+    {"key": "7", "id": "Tho_Mo", "name": "Thợ Mỏ", "cost": 60, "pop": 1, "cd": 1.2, "hp": 70, "spd": 2.9, "rng": 0, "vision": 165, "dmg": 0, "rate": 99, "r": 11, "color": "#0284C7", "accent": "#FACC15", "canHide": True},
 ]
 
 if "matches" not in st.session_state:
@@ -71,11 +72,12 @@ with st.sidebar:
     st.info(f"**Chế độ {difficulty}:** {diff_cfg['desc']}")
 
     st.markdown(
-        f"**Quy tắc quân số (Tối đa {MAX_POP}):**\n"
-        "- Bộ Binh / UAV / Chống Tăng: `1` quân\n"
-        "- Bắn Tỉa: `2` quân\n"
-        "- Xe Tăng: `4` quân\n"
-        "- Pháo MLRS: `5` quân"
+        f"**Kinh tế & Quân số (Tối đa {MAX_POP}):**\n"
+        "- Không tự cộng vàng theo thời gian\n"
+        "- **Thợ Mỏ:** khai thác Mỏ Vàng (`+$80`/chuyến)\n"
+        "- **Cứ Điểm Trung Tâm:** giữ vững để nhận `+$12/s`\n"
+        "- Bộ Binh / UAV / Chống Tăng / Thợ Mỏ: `1` quân\n"
+        "- Bắn Tỉa: `2` quân | Xe Tăng: `4` quân | MLRS: `5` quân"
     )
 
     st.divider()
@@ -133,7 +135,7 @@ html_game = f"""
     font-size: 13px;
   }}
   .hud-left {{ display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }}
-  .money {{ color: #60A5FA; }}
+  .money {{ color: #FACC15; }}
   .pop {{ color: #93C5FD; }}
   .hq-hp {{ color: #38BDF8; }}
   .enemy-hq {{ color: #F87171; }}
@@ -214,8 +216,8 @@ html_game = f"""
   }}
   .bar {{
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 8px;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 7px;
     padding: 9px;
     background: #0f1620;
     border-top: 1px solid #1e293b;
@@ -225,7 +227,7 @@ html_game = f"""
     background: #152232;
     border: 1.5px solid #254163;
     border-radius: 8px;
-    padding: 7px;
+    padding: 7px 5px;
     color: #fff;
     cursor: pointer;
     display: flex;
@@ -237,9 +239,9 @@ html_game = f"""
   }}
   .ubtn:hover {{ background: #1c334e; border-color: #3b82f6; }}
   .ubtn.disabled {{ opacity: 0.4; cursor: not-allowed; border-color: #1a2a3a; }}
-  .utop {{ width: 100%; display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; }}
-  .uname {{ font-size: 13px; font-weight: 700; color: #93C5FD; }}
-  .ucost {{ font-size: 12.5px; font-weight: 700; color: #60A5FA; }}
+  .utop {{ width: 100%; display: flex; justify-content: space-between; font-size: 10.5px; color: #94a3b8; }}
+  .uname {{ font-size: 12.5px; font-weight: 700; color: #93C5FD; }}
+  .ucost {{ font-size: 12px; font-weight: 700; color: #FACC15; }}
   .cd {{
     position: absolute; inset: 0; background: rgba(10,18,30,0.78);
     display: none; align-items: center; justify-content: center;
@@ -278,7 +280,7 @@ html_game = f"""
   <div class="hud">
     <div class="hud-left">
       <div class="phase-badge" id="phaseBadge">CHUẨN BỊ: 20.0s</div>
-      <div class="money">TIỀN: $<span id="money">220</span> (<span id="incomeRate">+$15/s</span>)</div>
+      <div class="money">VÀNG: $<span id="money">200</span> (<span id="centerIncome">+0/s</span>)</div>
       <div class="pop">QUÂN SỐ: <span id="pop">0</span> / {MAX_POP}</div>
       <div class="hq-hp">NHÀ CHÍNH TA: <span id="blueHqHp">2500</span></div>
       <div class="enemy-hq">NHÀ CHÍNH ĐỊCH: <span id="redHqHp">2500</span></div>
@@ -306,7 +308,7 @@ html_game = f"""
       </button>
     </div>
     <div class="cmd-hint" id="stanceStatus">
-      Bụi cây xanh giúp bộ binh ẩn nấp • Dùng UAV soi sương mù • Phá Nhà Chính địch để thắng
+      Thợ Mỏ đào Mỏ Vàng (+$80/chuyến) • Giữ Cứ Điểm Trung Tâm nhận +$12/s • Địa hình cân đối 2 bên
     </div>
   </div>
   <div class="bar" id="bar"></div>
@@ -316,7 +318,7 @@ html_game = f"""
 const UNIT_DEFS = {unit_json};
 const DIFF = {diff_json};
 const MAX_POP = {MAX_POP};
-const BASE_INCOME = {BASE_INCOME_PER_SEC};
+const CENTER_INCOME = {CENTER_CP_INCOME_PER_SEC};
 const PREP_DURATION = {PREP_DURATION};
 
 const ENEMY_NAMES = {{
@@ -334,8 +336,8 @@ fogCanvas.width = canvas.width;
 fogCanvas.height = canvas.height;
 const fogCtx = fogCanvas.getContext("2d");
 
-let money = 220, kills = 0, prepTimer = PREP_DURATION, incomeTimer = 0, enemyTimer = 0;
-let units = [], enemies = [], bullets = [], explosions = [], strongholds = [], hideSpots = [];
+let money = 200, kills = 0, prepTimer = PREP_DURATION, centerIncomeTimer = 0, enemyTimer = 0;
+let units = [], enemies = [], bullets = [], explosions = [], strongholds = [], hideSpots = [], goldMines = [];
 let blueHQ = null, redHQ = null;
 let gameOver = false;
 let cooldowns = {{}}, dragBox = null;
@@ -349,7 +351,7 @@ UNIT_DEFS.forEach(def => {{
   btn.className = "ubtn";
   btn.id = "btn_" + def.id;
   btn.innerHTML = `
-    <div class="utop"><span>[${{def.key}}] • ${{def.pop}} quân</span><span>${{def.cd}}s</span></div>
+    <div class="utop"><span>[${{def.key}}] • ${{def.pop}}q</span><span>${{def.cd}}s</span></div>
     <div class="uname">${{def.name}}</div>
     <div class="ucost">$${{def.cost}}</div>
     <div class="cd" id="cd_${{def.id}}"></div>
@@ -362,6 +364,7 @@ function getUsedPop() {{
   return units.reduce((sum, u) => sum + (u.pop || 1), 0);
 }}
 
+// Địa hình đối xứng cân bằng 2 bên theo trục giữa w / 2
 function initMapFeatures() {{
   const w = canvas.width;
   const h = canvas.height;
@@ -370,7 +373,7 @@ function initMapFeatures() {{
     id: "HQ_BLUE",
     name: "Nhà Chính Phe Xanh",
     isEnemy: false,
-    x: 76,
+    x: 80,
     y: h / 2,
     r: 36,
     hp: 2500,
@@ -382,25 +385,34 @@ function initMapFeatures() {{
     id: "HQ_RED",
     name: "Nhà Chính Phe Đỏ",
     isEnemy: true,
-    x: w - 76,
+    x: w - 80,
     y: h / 2,
     r: 36,
     hp: 2500,
     maxHp: 2500
   }};
 
+  // 3 Cứ điểm: 2 cánh đối xứng + 1 Cứ Điểm Trung Tâm cộng vàng
   strongholds = [
-    {{ id: "CP_NORTH", name: "Tiền Đồn Bắc", x: Math.round(w * 0.45), y: Math.round(h * 0.20), r: 44, progress: 0, owner: "neutral" }},
-    {{ id: "CP_MID",   name: "Trạm Tiếp Tế Trung Tâm", x: Math.round(w * 0.50), y: Math.round(h * 0.50), r: 52, progress: 0, owner: "neutral" }},
-    {{ id: "CP_SOUTH", name: "Cứ Điểm Nam", x: Math.round(w * 0.45), y: Math.round(h * 0.80), r: 44, progress: 0, owner: "neutral" }}
+    {{ id: "CP_NORTH", name: "Tiền Đồn Bắc", x: Math.round(w * 0.34), y: Math.round(h * 0.22), r: 42, progress: 0, owner: "neutral" }},
+    {{ id: "CP_MID",   name: "Cứ Điểm Trung Tâm (+$12/s)", x: Math.round(w * 0.50), y: Math.round(h * 0.50), r: 54, progress: 0, owner: "neutral" }},
+    {{ id: "CP_SOUTH", name: "Tiền Đồn Nam", x: Math.round(w * 0.66), y: Math.round(h * 0.78), r: 42, progress: 0, owner: "neutral" }}
   ];
 
+  // Mỏ vàng đối xứng 2 bên
+  goldMines = [
+    {{ id: "GOLD_BLUE_1", name: "Mỏ Vàng Tây Bắc", x: 185, y: 155, r: 22, goldLeft: 6000, maxGold: 6000 }},
+    {{ id: "GOLD_BLUE_2", name: "Mỏ Vàng Tây Nam", x: 185, y: h - 155, r: 22, goldLeft: 6000, maxGold: 6000 }},
+    {{ id: "GOLD_RED_1",  name: "Mỏ Vàng Đông Bắc", x: w - 185, y: 155, r: 22, goldLeft: 6000, maxGold: 6000 }},
+    {{ id: "GOLD_RED_2",  name: "Mỏ Vàng Đông Nam", x: w - 185, y: h - 155, r: 22, goldLeft: 6000, maxGold: 6000 }}
+  ];
+
+  // Điểm ẩn nấp đối xứng 2 bên
   hideSpots = [
-    {{ x: Math.round(w * 0.24), y: Math.round(h * 0.24), r: 46 }},
-    {{ x: Math.round(w * 0.24), y: Math.round(h * 0.76), r: 46 }},
-    {{ x: Math.round(w * 0.50), y: Math.round(h * 0.34), r: 40 }},
-    {{ x: Math.round(w * 0.50), y: Math.round(h * 0.66), r: 40 }},
-    {{ x: Math.round(w * 0.72), y: Math.round(h * 0.50), r: 48 }}
+    {{ x: 300, y: Math.round(h * 0.50), r: 42 }},
+    {{ x: w - 300, y: Math.round(h * 0.50), r: 42 }},
+    {{ x: Math.round(w * 0.50), y: 135, r: 40 }},
+    {{ x: Math.round(w * 0.50), y: h - 135, r: 40 }}
   ];
 }}
 
@@ -418,7 +430,10 @@ function makeFriendlyUnit(def, x, y) {{
     targetX: null,
     targetY: null,
     fireCd: 0,
-    idleTime: 0
+    idleTime: 0,
+    carryGold: 0,
+    mineTimer: 0,
+    assignedMineId: null
   }};
 }}
 
@@ -432,8 +447,8 @@ function buyUnit(id) {{
   cooldowns[id] = def.cd;
   units.push(makeFriendlyUnit(
     def,
-    135 + (Math.random() - 0.5) * 55,
-    canvas.height / 2 + (Math.random() - 0.5) * 150
+    130 + (Math.random() - 0.5) * 40,
+    canvas.height / 2 + (Math.random() - 0.5) * 140
   ));
 }}
 
@@ -460,7 +475,7 @@ function syncStanceButtons() {{
   btnDef.classList.remove("active");
 
   if (selected.length === 0) {{
-    statusEl.textContent = "Đơn vị mặc định PHÒNG THỦ • Chọn đơn vị rồi bấm Tấn Công [A] hoặc Phòng Thủ [D]";
+    statusEl.textContent = "Đơn vị mặc định PHÒNG THỦ • Thợ Mỏ đào Mỏ Vàng (+$80/chuyến) • Giữ Cứ Điểm Trung Tâm nhận +$12/s";
     return;
   }}
 
@@ -469,10 +484,10 @@ function syncStanceButtons() {{
 
   if (atkCount > 0 && defCount === 0) {{
     btnAtk.classList.add("active");
-    statusEl.textContent = `Đã chọn ${{selected.length}} đơn vị: chế độ TẤN CÔNG (tiến công & phá nhà chính địch)`;
+    statusEl.textContent = `Đã chọn ${{selected.length}} đơn vị: chế độ TẤN CÔNG`;
   }} else if (defCount > 0 && atkCount === 0) {{
     btnDef.classList.add("active");
-    statusEl.textContent = `Đã chọn ${{selected.length}} đơn vị: chế độ PHÒNG THỦ (giữ vị trí & bắn địch vào tầm)`;
+    statusEl.textContent = `Đã chọn ${{selected.length}} đơn vị: chế độ PHÒNG THỦ`;
   }} else {{
     statusEl.textContent = `Đã chọn ${{selected.length}} đơn vị hỗn hợp (${{atkCount}} Tấn Công / ${{defCount}} Phòng Thủ)`;
   }}
@@ -496,8 +511,8 @@ function spawnEnemy(type = "Bo_Binh") {{
     isEnemy: true,
     canHide: !isTank && !isArtillery,
     hidden: false,
-    x: canvas.width - 125 - Math.random() * 40,
-    y: 75 + Math.random() * (canvas.height - 150),
+    x: canvas.width - 125 - Math.random() * 35,
+    y: 80 + Math.random() * (canvas.height - 160),
     angle: Math.PI,
     hp: scaledHp,
     maxHp: scaledHp,
@@ -550,10 +565,10 @@ function endGame(playerWon) {{
 }}
 
 function resetGame() {{
-  money = 220;
+  money = 200;
   kills = 0;
   prepTimer = PREP_DURATION;
-  incomeTimer = 0;
+  centerIncomeTimer = 0;
   enemyTimer = 0;
   gameOver = false;
   units = [];
@@ -566,10 +581,11 @@ function resetGame() {{
   UNIT_DEFS.forEach(d => cooldowns[d.id] = 0);
   initMapFeatures();
 
-  for (let i = 0; i < 2; i++) {{
-    const def = UNIT_DEFS[0];
-    units.push(makeFriendlyUnit(def, 135, canvas.height / 2 - 30 + i * 60));
-  }}
+  const minerDef = UNIT_DEFS.find(u => u.id === "Tho_Mo");
+  const infDef = UNIT_DEFS.find(u => u.id === "Bo_Binh");
+  units.push(makeFriendlyUnit(minerDef, 135, canvas.height / 2));
+  units.push(makeFriendlyUnit(infDef, 135, canvas.height / 2 - 38));
+  units.push(makeFriendlyUnit(infDef, 135, canvas.height / 2 + 38));
   syncStanceButtons();
 }}
 
@@ -644,6 +660,10 @@ function issueMove(tx, ty) {{
     const ang = i * 1.1, rad = Math.min(28, sel.length * 4);
     u.targetX = tx + Math.cos(ang) * rad;
     u.targetY = ty + Math.sin(ang) * rad;
+    if (u.id === "Tho_Mo") {{
+      const nearMine = goldMines.find(m => m.goldLeft > 0 && Math.hypot(m.x - tx, m.y - ty) <= m.r + 45);
+      u.assignedMineId = nearMine ? nearMine.id : null;
+    }}
   }});
 }}
 
@@ -705,13 +725,80 @@ function updateStrongholds(dt) {{
       }});
     }}
   }});
+
+  const midCp = strongholds.find(cp => cp.id === "CP_MID");
+  const hasCenterBonus = midCp && midCp.owner === "player";
+  document.getElementById("centerIncome").textContent = hasCenterBonus ? `+$${{CENTER_INCOME}}/s` : "+$0/s";
+
+  if (hasCenterBonus) {{
+    centerIncomeTimer += dt;
+    if (centerIncomeTimer >= 1) {{
+      centerIncomeTimer -= 1;
+      money += CENTER_INCOME;
+    }}
+  }} else {{
+    centerIncomeTimer = 0;
+  }}
+}}
+
+function updateMinerUnit(u, dt) {{
+  if (u.targetX !== null && u.targetY !== null) {{
+    const dx = u.targetX - u.x, dy = u.targetY - u.y, d = Math.hypot(dx, dy);
+    if (d > 4) {{
+      u.angle = Math.atan2(dy, dx);
+      u.x += Math.cos(u.angle) * u.spd;
+      u.y += Math.sin(u.angle) * u.spd;
+      return;
+    }} else {{
+      u.targetX = null;
+      u.targetY = null;
+    }}
+  }}
+
+  if (u.carryGold > 0) {{
+    const dHq = Math.hypot(blueHQ.x - u.x, blueHQ.y - u.y);
+    if (dHq > blueHQ.r + 10) {{
+      u.angle = Math.atan2(blueHQ.y - u.y, blueHQ.x - u.x);
+      u.x += Math.cos(u.angle) * u.spd;
+      u.y += Math.sin(u.angle) * u.spd;
+    }} else {{
+      money += u.carryGold;
+      u.carryGold = 0;
+      u.mineTimer = 0;
+    }}
+    return;
+  }}
+
+  let mine = goldMines.find(m => m.id === u.assignedMineId && m.goldLeft > 0);
+  if (!mine) {{
+    const available = goldMines.filter(m => m.goldLeft > 0);
+    if (available.length === 0) return;
+    available.sort((a, b) => dist(u, a) - dist(u, b));
+    mine = available[0];
+    u.assignedMineId = mine.id;
+  }}
+
+  const dMine = Math.hypot(mine.x - u.x, mine.y - u.y);
+  if (dMine > mine.r + 8) {{
+    u.angle = Math.atan2(mine.y - u.y, mine.x - u.x);
+    u.x += Math.cos(u.angle) * u.spd;
+    u.y += Math.sin(u.angle) * u.spd;
+  }} else {{
+    u.mineTimer += dt;
+    if (u.mineTimer >= 1.8) {{
+      u.mineTimer = 0;
+      const mined = Math.min(80, mine.goldLeft);
+      mine.goldLeft -= mined;
+      u.carryGold = mined;
+    }}
+  }}
 }}
 
 function updateHoveredUnit() {{
   hoveredUnit = null;
   let bestDist = Infinity;
 
-  const candidates = [blueHQ, ...units];
+  const candidates = [blueHQ, ...goldMines, ...units];
   if (isRevealedToPlayer(redHQ.x, redHQ.y)) candidates.push(redHQ);
   enemies.forEach(en => {{
     if (isEnemyVisibleToPlayer(en)) candidates.push(en);
@@ -728,15 +815,6 @@ function updateHoveredUnit() {{
 
 function update(dt) {{
   if (gameOver) return;
-
-  const ownedCount = strongholds.filter(cp => cp.owner === "player").length;
-  const currentIncome = BASE_INCOME + ownedCount * 5;
-
-  incomeTimer += dt;
-  if (incomeTimer >= 1) {{
-    incomeTimer -= 1;
-    money += currentIncome;
-  }}
 
   const phaseBadge = document.getElementById("phaseBadge");
   if (prepTimer > 0) {{
@@ -765,6 +843,11 @@ function update(dt) {{
   for (const k in cooldowns) if (cooldowns[k] > 0) cooldowns[k] = Math.max(0, cooldowns[k] - dt);
 
   units.forEach(u => {{
+    if (u.id === "Tho_Mo") {{
+      updateMinerUnit(u, dt);
+      return;
+    }}
+
     if (u.fireCd > 0) u.fireCd -= dt;
 
     let nearestTarget = null, bestD = Infinity;
@@ -918,7 +1001,6 @@ function update(dt) {{
 
   const usedPop = getUsedPop();
   document.getElementById("money").textContent = money;
-  document.getElementById("incomeRate").textContent = `+$${{currentIncome}}/s`;
   document.getElementById("pop").textContent = usedPop;
   document.getElementById("blueHqHp").textContent = Math.ceil(blueHQ.hp);
   document.getElementById("redHqHp").textContent = Math.ceil(redHQ.hp);
@@ -935,6 +1017,49 @@ function update(dt) {{
 
   if (redHQ.hp <= 0) endGame(true);
   else if (blueHQ.hp <= 0) endGame(false);
+}}
+
+function drawSymmetryAxis() {{
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(canvas.width / 2, 0);
+  ctx.lineTo(canvas.width / 2, canvas.height);
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([8, 8]);
+  ctx.stroke();
+  ctx.restore();
+}}
+
+function drawGoldMines() {{
+  goldMines.forEach(m => {{
+    if (m.goldLeft <= 0) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(250, 204, 21, 0.18)";
+    ctx.fill();
+    ctx.strokeStyle = "#FACC15";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const pts = [[-6, -4], [5, -5], [0, 5], [-7, 4], [6, 4]];
+    pts.forEach(([ox, oy]) => {{
+      ctx.beginPath();
+      ctx.arc(m.x + ox, m.y + oy, 5, 0, Math.PI * 2);
+      ctx.fillStyle = "#EAB308";
+      ctx.fill();
+      ctx.strokeStyle = "#FEF08A";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }});
+
+    ctx.font = "bold 10px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#FDE047";
+    ctx.fillText(`$${{m.goldLeft}}`, m.x, m.y - m.r - 5);
+    ctx.restore();
+  }});
 }}
 
 function drawHideSpots() {{
@@ -1028,7 +1153,7 @@ function drawStrongholds() {{
     ctx.fillStyle = fillColor;
     ctx.fill();
     ctx.strokeStyle = ringColor;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = cp.id === "CP_MID" ? 2.5 : 2;
     ctx.setLineDash([6, 4]);
     ctx.stroke();
     ctx.setLineDash([]);
@@ -1041,12 +1166,12 @@ function drawStrongholds() {{
 
     ctx.beginPath();
     ctx.arc(cp.x, cp.y, 5, 0, Math.PI * 2);
-    ctx.fillStyle = ringColor;
+    ctx.fillStyle = cp.id === "CP_MID" ? "#FACC15" : ringColor;
     ctx.fill();
 
     ctx.font = "bold 11px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillStyle = "#E2E8F0";
+    ctx.fillStyle = cp.id === "CP_MID" ? "#FEF08A" : "#E2E8F0";
     ctx.fillText(cp.name, cp.x, cp.y - cp.r - 8);
 
     const barW = 46, barH = 4;
@@ -1105,7 +1230,14 @@ function drawUnit(u, isEnemy) {{
     ctx.strokeStyle = "#0F172A";
     ctx.lineWidth = 2;
 
-    if (u.id === "Bo_Binh") {{
+    if (u.id === "Tho_Mo") {{
+      ctx.beginPath(); ctx.arc(0, 0, u.r - 1, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = u.accent;
+      ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = "#FACC15"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(4, -7); ctx.lineTo(11, 0); ctx.lineTo(4, 7); ctx.stroke();
+    }}
+    else if (u.id === "Bo_Binh") {{
       ctx.beginPath(); ctx.arc(-3, 0, u.r - 2, 0, Math.PI*2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = u.accent;
       ctx.beginPath(); ctx.arc(1, 0, u.r - 2, 0, Math.PI*2); ctx.fill(); ctx.stroke();
@@ -1182,7 +1314,12 @@ function drawUnit(u, isEnemy) {{
 
   ctx.restore();
 
-  if (!isEnemy && u.stance === "defend") {{
+  if (!isEnemy && u.id === "Tho_Mo" && u.carryGold > 0) {{
+    ctx.beginPath();
+    ctx.arc(u.x, u.y - u.r - 15, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#FACC15";
+    ctx.fill();
+  }} else if (!isEnemy && u.stance === "defend") {{
     ctx.beginPath();
     ctx.arc(u.x, u.y - u.r - 15, 2.5, 0, Math.PI * 2);
     ctx.fillStyle = "#38BDF8";
@@ -1224,12 +1361,20 @@ function drawFogOfWar() {{
 function drawHoverTooltip() {{
   if (!hoveredUnit) return;
   const u = hoveredUnit;
-  const hpText = `Máu: ${{Math.ceil(u.hp)}} / ${{u.maxHp}}`;
-  let extraText = u.isEnemy ? "Phe Địch" : (u.stance === "defend" ? "Phòng Thủ" : "Tấn Công");
-  if (u.hidden) extraText += " • Đang ẩn nấp";
-  if (u.id === "HQ_BLUE" || u.id === "HQ_RED") extraText = "Công trình trọng yếu";
 
-  const titleText = u.name;
+  let titleText = u.name;
+  let hpText = "";
+  let extraText = "";
+
+  if (u.goldLeft !== undefined) {{
+    hpText = `Trữ lượng: $${{u.goldLeft}} / $${{u.maxGold}}`;
+    extraText = "Chuột phải Thợ Mỏ vào đây để chỉ định đào";
+  }} else {{
+    hpText = `Máu: ${{Math.ceil(u.hp)}} / ${{u.maxHp}}`;
+    extraText = u.isEnemy ? "Phe Địch" : (u.id === "Tho_Mo" ? (u.carryGold > 0 ? `Đang chở $${{u.carryGold}} vàng` : "Khai thác vàng") : (u.stance === "defend" ? "Phòng Thủ" : "Tấn Công"));
+    if (u.hidden) extraText += " • Đang ẩn nấp";
+    if (u.id === "HQ_BLUE" || u.id === "HQ_RED") extraText = "Công trình trọng yếu";
+  }}
 
   ctx.save();
   ctx.font = "bold 12px system-ui, sans-serif";
@@ -1246,7 +1391,7 @@ function drawHoverTooltip() {{
   if (by < 8) by = u.y + u.r + 14;
 
   ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
-  ctx.strokeStyle = u.isEnemy ? "#EF4444" : "#38BDF8";
+  ctx.strokeStyle = u.goldLeft !== undefined ? "#FACC15" : (u.isEnemy ? "#EF4444" : "#38BDF8");
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.roundRect(bx, by, boxW, boxH, 6);
@@ -1255,14 +1400,14 @@ function drawHoverTooltip() {{
 
   ctx.font = "bold 12px system-ui, sans-serif";
   ctx.textAlign = "left";
-  ctx.fillStyle = u.isEnemy ? "#FCA5A5" : "#93C5FD";
+  ctx.fillStyle = u.goldLeft !== undefined ? "#FDE047" : (u.isEnemy ? "#FCA5A5" : "#93C5FD");
   ctx.fillText(titleText, bx + 10, by + 16);
 
   ctx.font = "11px system-ui, sans-serif";
   ctx.fillStyle = "#F8FAFC";
   ctx.fillText(hpText, bx + 10, by + 31);
 
-  ctx.fillStyle = u.hidden ? "#4ADE80" : (u.isEnemy ? "#FCA5A5" : "#38BDF8");
+  ctx.fillStyle = u.goldLeft !== undefined ? "#FACC15" : (u.hidden ? "#4ADE80" : (u.isEnemy ? "#FCA5A5" : "#38BDF8"));
   ctx.fillText(extraText, bx + 10, by + 46);
   ctx.restore();
 }}
@@ -1270,7 +1415,9 @@ function drawHoverTooltip() {{
 function render() {{
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+  drawSymmetryAxis();
   drawHideSpots();
+  drawGoldMines();
   drawStrongholds();
   drawHQ(blueHQ);
   drawHQ(redHQ);
