@@ -74,7 +74,7 @@ with st.sidebar:
     st.markdown(
         f"**Kinh tế & Quân số (Tối đa {MAX_POP}):**\n"
         "- Không tự cộng vàng theo thời gian\n"
-        "- **Thợ Mỏ:** khai thác Mỏ Vàng (`+$80`/chuyến)\n"
+        "- **Thợ Mỏ** 2 phe đào Mỏ Vàng (`+$80`/chuyến)\n"
         "- **Cứ Điểm Trung Tâm:** giữ vững để nhận `+$12/s`\n"
         "- Bộ Binh / UAV / Chống Tăng / Thợ Mỏ: `1` quân\n"
         "- Bắn Tỉa: `2` quân | Xe Tăng: `4` quân | MLRS: `5` quân"
@@ -308,7 +308,7 @@ html_game = f"""
       </button>
     </div>
     <div class="cmd-hint" id="stanceStatus">
-      Thợ Mỏ đào Mỏ Vàng (+$80/chuyến) • Giữ Cứ Điểm Trung Tâm nhận +$12/s • Địa hình cân đối 2 bên
+      Thợ Mỏ 2 phe đào Mỏ Vàng (+$80/chuyến) • Giữ Cứ Điểm Trung Tâm nhận +$12/s • Địa hình cân đối 2 bên
     </div>
   </div>
   <div class="bar" id="bar"></div>
@@ -325,8 +325,11 @@ const ENEMY_NAMES = {{
   "Bo_Binh": "Bộ Binh Địch",
   "RPG": "Chống Tăng Địch",
   "Xe_Tang": "Xe Tăng Địch",
-  "MLRS": "Pháo MLRS Địch"
+  "MLRS": "Pháo MLRS Địch",
+  "Tho_Mo_Dich": "Thợ Mỏ Địch"
 }};
+
+const MAX_ENEMY_MINERS = 3;
 
 const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
@@ -336,8 +339,8 @@ fogCanvas.width = canvas.width;
 fogCanvas.height = canvas.height;
 const fogCtx = fogCanvas.getContext("2d");
 
-let money = 200, kills = 0, prepTimer = PREP_DURATION, centerIncomeTimer = 0, enemyTimer = 0;
-let units = [], enemies = [], bullets = [], explosions = [], strongholds = [], hideSpots = [], goldMines = [];
+let money = 200, enemyGold = 200, kills = 0, prepTimer = PREP_DURATION, centerIncomeTimer = 0, enemyTimer = 0;
+let units = [], enemies = [], enemyMiners = [], bullets = [], explosions = [], strongholds = [], hideSpots = [], goldMines = [];
 let blueHQ = null, redHQ = null;
 let gameOver = false;
 let cooldowns = {{}}, dragBox = null;
@@ -364,7 +367,6 @@ function getUsedPop() {{
   return units.reduce((sum, u) => sum + (u.pop || 1), 0);
 }}
 
-// Địa hình đối xứng cân bằng 2 bên theo trục giữa w / 2
 function initMapFeatures() {{
   const w = canvas.width;
   const h = canvas.height;
@@ -392,14 +394,12 @@ function initMapFeatures() {{
     maxHp: 2500
   }};
 
-  // 3 Cứ điểm: 2 cánh đối xứng + 1 Cứ Điểm Trung Tâm cộng vàng
   strongholds = [
     {{ id: "CP_NORTH", name: "Tiền Đồn Bắc", x: Math.round(w * 0.34), y: Math.round(h * 0.22), r: 42, progress: 0, owner: "neutral" }},
     {{ id: "CP_MID",   name: "Cứ Điểm Trung Tâm (+$12/s)", x: Math.round(w * 0.50), y: Math.round(h * 0.50), r: 54, progress: 0, owner: "neutral" }},
     {{ id: "CP_SOUTH", name: "Tiền Đồn Nam", x: Math.round(w * 0.66), y: Math.round(h * 0.78), r: 42, progress: 0, owner: "neutral" }}
   ];
 
-  // Mỏ vàng đối xứng 2 bên
   goldMines = [
     {{ id: "GOLD_BLUE_1", name: "Mỏ Vàng Tây Bắc", x: 185, y: 155, r: 22, goldLeft: 6000, maxGold: 6000 }},
     {{ id: "GOLD_BLUE_2", name: "Mỏ Vàng Tây Nam", x: 185, y: h - 155, r: 22, goldLeft: 6000, maxGold: 6000 }},
@@ -407,7 +407,6 @@ function initMapFeatures() {{
     {{ id: "GOLD_RED_2",  name: "Mỏ Vàng Đông Nam", x: w - 185, y: h - 155, r: 22, goldLeft: 6000, maxGold: 6000 }}
   ];
 
-  // Điểm ẩn nấp đối xứng 2 bên
   hideSpots = [
     {{ x: 300, y: Math.round(h * 0.50), r: 42 }},
     {{ x: w - 300, y: Math.round(h * 0.50), r: 42 }},
@@ -435,6 +434,35 @@ function makeFriendlyUnit(def, x, y) {{
     mineTimer: 0,
     assignedMineId: null
   }};
+}}
+
+function spawnEnemyMiner() {{
+  if (enemyMiners.length >= MAX_ENEMY_MINERS) return;
+  const spdMult = DIFF.enemy_spd_mult || 1.65;
+  enemyMiners.push({{
+    id: "Tho_Mo_Dich",
+    name: ENEMY_NAMES["Tho_Mo_Dich"],
+    isEnemy: true,
+    isMiner: true,
+    canHide: true,
+    hidden: false,
+    x: canvas.width - 135 + (Math.random() - 0.5) * 25,
+    y: canvas.height / 2 + (Math.random() - 0.5) * 80,
+    angle: Math.PI,
+    hp: 70,
+    maxHp: 70,
+    spd: +(1.75 * spdMult * 0.65).toFixed(2),
+    r: 11,
+    carryGold: 0,
+    mineTimer: 0,
+    assignedMineId: null
+  }});
+}}
+
+function ensureEnemyMiners() {{
+  while (enemyMiners.length < MAX_ENEMY_MINERS) {{
+    spawnEnemyMiner();
+  }}
 }}
 
 function buyUnit(id) {{
@@ -475,7 +503,7 @@ function syncStanceButtons() {{
   btnDef.classList.remove("active");
 
   if (selected.length === 0) {{
-    statusEl.textContent = "Đơn vị mặc định PHÒNG THỦ • Thợ Mỏ đào Mỏ Vàng (+$80/chuyến) • Giữ Cứ Điểm Trung Tâm nhận +$12/s";
+    statusEl.textContent = "Đơn vị mặc định PHÒNG THỦ • Thợ Mỏ 2 phe đào Mỏ Vàng (+$80/chuyến) • Giữ Cứ Điểm Trung Tâm nhận +$12/s";
     return;
   }}
 
@@ -526,6 +554,8 @@ function spawnEnemy(type = "Bo_Binh") {{
 }}
 
 function spawnEnemyWave() {{
+  spawnEnemyMiner();
+
   const available = DIFF.max_enemies - enemies.length;
   if (available <= 0) return;
 
@@ -566,6 +596,7 @@ function endGame(playerWon) {{
 
 function resetGame() {{
   money = 200;
+  enemyGold = 200;
   kills = 0;
   prepTimer = PREP_DURATION;
   centerIncomeTimer = 0;
@@ -573,6 +604,7 @@ function resetGame() {{
   gameOver = false;
   units = [];
   enemies = [];
+  enemyMiners = [];
   bullets = [];
   explosions = [];
   dragBox = null;
@@ -586,6 +618,8 @@ function resetGame() {{
   units.push(makeFriendlyUnit(minerDef, 135, canvas.height / 2));
   units.push(makeFriendlyUnit(infDef, 135, canvas.height / 2 - 38));
   units.push(makeFriendlyUnit(infDef, 135, canvas.height / 2 + 38));
+
+  ensureEnemyMiners();
   syncStanceButtons();
 }}
 
@@ -686,7 +720,8 @@ function isRevealedToPlayer(x, y) {{
 
 function isUnitVisibleToEnemy(u) {{
   if (!u.hidden) return true;
-  return enemies.some(en => dist(en, u) <= 55);
+  const allRed = [...enemies, ...enemyMiners];
+  return allRed.some(en => dist(en, u) <= 55);
 }}
 
 function isEnemyVisibleToPlayer(en) {{
@@ -701,6 +736,9 @@ function updateStealthStates() {{
   }});
   enemies.forEach(en => {{
     en.hidden = en.canHide && isInsideHideSpot(en.x, en.y);
+  }});
+  enemyMiners.forEach(m => {{
+    m.hidden = m.canHide && isInsideHideSpot(m.x, m.y);
   }});
 }}
 
@@ -794,6 +832,47 @@ function updateMinerUnit(u, dt) {{
   }}
 }}
 
+function updateEnemyMiner(m, dt) {{
+  if (m.carryGold > 0) {{
+    const dHq = Math.hypot(redHQ.x - m.x, redHQ.y - m.y);
+    if (dHq > redHQ.r + 10) {{
+      m.angle = Math.atan2(redHQ.y - m.y, redHQ.x - m.x);
+      m.x += Math.cos(m.angle) * m.spd;
+      m.y += Math.sin(m.angle) * m.spd;
+    }} else {{
+      enemyGold += m.carryGold;
+      m.carryGold = 0;
+      m.mineTimer = 0;
+    }}
+    return;
+  }}
+
+  let mine = goldMines.find(g => g.id === m.assignedMineId && g.goldLeft > 0);
+  if (!mine) {{
+    const rightMines = goldMines.filter(g => g.goldLeft > 0 && g.x >= canvas.width * 0.5);
+    const pool = rightMines.length > 0 ? rightMines : goldMines.filter(g => g.goldLeft > 0);
+    if (pool.length === 0) return;
+    pool.sort((a, b) => dist(m, a) - dist(m, b));
+    mine = pool[0];
+    m.assignedMineId = mine.id;
+  }}
+
+  const dMine = Math.hypot(mine.x - m.x, mine.y - m.y);
+  if (dMine > mine.r + 8) {{
+    m.angle = Math.atan2(mine.y - m.y, mine.x - m.x);
+    m.x += Math.cos(m.angle) * m.spd;
+    m.y += Math.sin(m.angle) * m.spd;
+  }} else {{
+    m.mineTimer += dt;
+    if (m.mineTimer >= 1.8) {{
+      m.mineTimer = 0;
+      const mined = Math.min(80, mine.goldLeft);
+      mine.goldLeft -= mined;
+      m.carryGold = mined;
+    }}
+  }}
+}}
+
 function updateHoveredUnit() {{
   hoveredUnit = null;
   let bestDist = Infinity;
@@ -802,6 +881,9 @@ function updateHoveredUnit() {{
   if (isRevealedToPlayer(redHQ.x, redHQ.y)) candidates.push(redHQ);
   enemies.forEach(en => {{
     if (isEnemyVisibleToPlayer(en)) candidates.push(en);
+  }});
+  enemyMiners.forEach(m => {{
+    if (isEnemyVisibleToPlayer(m)) candidates.push(m);
   }});
 
   for (const obj of candidates) {{
@@ -851,7 +933,8 @@ function update(dt) {{
     if (u.fireCd > 0) u.fireCd -= dt;
 
     let nearestTarget = null, bestD = Infinity;
-    for (const en of enemies) {{
+    const allHostiles = [...enemies, ...enemyMiners];
+    for (const en of allHostiles) {{
       if (!isEnemyVisibleToPlayer(en)) continue;
       const d = dist(u, en);
       if (d < bestD) {{ bestD = d; nearestTarget = en; }}
@@ -885,7 +968,7 @@ function update(dt) {{
     }}
 
     let shootTarget = null, shootDist = Infinity;
-    for (const en of enemies) {{
+    for (const en of allHostiles) {{
       if (!isEnemyVisibleToPlayer(en)) continue;
       const d = dist(u, en);
       if (d <= u.rng && d < shootDist) {{ shootDist = d; shootTarget = en; }}
@@ -912,6 +995,8 @@ function update(dt) {{
       }}
     }}
   }});
+
+  enemyMiners.forEach(m => updateEnemyMiner(m, dt));
 
   enemies.forEach(en => {{
     if (en.fireCd > 0) en.fireCd -= dt;
@@ -956,6 +1041,7 @@ function update(dt) {{
     if (!hit) {{
       if (b.team === "player") {{
         hit = enemies.some(t => Math.hypot(b.x - t.x, b.y - t.y) <= t.r + 4) ||
+              enemyMiners.some(t => Math.hypot(b.x - t.x, b.y - t.y) <= t.r + 4) ||
               Math.hypot(b.x - redHQ.x, b.y - redHQ.y) <= redHQ.r;
       }} else {{
         hit = units.some(t => Math.hypot(b.x - t.x, b.y - t.y) <= t.r + 4) ||
@@ -969,6 +1055,11 @@ function update(dt) {{
         enemies.forEach(en => {{
           if (Math.hypot(en.x - b.x, en.y - b.y) <= (b.splash || en.r + 8)) {{
             en.hp -= (b.ownerId === "RPG" && en.id === "Xe_Tang") ? b.dmg * 4 : b.dmg;
+          }}
+        }});
+        enemyMiners.forEach(m => {{
+          if (Math.hypot(m.x - b.x, m.y - b.y) <= (b.splash || m.r + 8)) {{
+            m.hp -= b.dmg;
           }}
         }});
         if (Math.hypot(redHQ.x - b.x, redHQ.y - b.y) <= (b.splash || redHQ.r + 6)) {{
@@ -993,6 +1084,10 @@ function update(dt) {{
   units = units.filter(u => u.hp > 0);
   enemies = enemies.filter(en => {{
     if (en.hp <= 0) {{ kills++; money += en.id === "Xe_Tang" ? 40 : 15; return false; }}
+    return true;
+  }});
+  enemyMiners = enemyMiners.filter(m => {{
+    if (m.hp <= 0) {{ kills++; money += 15; return false; }}
     return true;
   }});
   explosions = explosions.filter(ex => {{ ex.alpha -= dt * 2.5; return ex.alpha > 0; }});
@@ -1212,9 +1307,15 @@ function drawUnit(u, isEnemy) {{
   ctx.rotate(u.angle);
 
   if (isEnemy) {{
-    ctx.fillStyle = u.id === "Xe_Tang" ? "#991B1B" : "#DC2626";
+    ctx.fillStyle = u.isMiner ? "#B91C1C" : (u.id === "Xe_Tang" ? "#991B1B" : "#DC2626");
     ctx.strokeStyle = "#450A0A"; ctx.lineWidth = 2;
-    if (u.id === "Xe_Tang") {{
+    if (u.isMiner) {{
+      ctx.beginPath(); ctx.arc(0, 0, u.r - 1, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#FACC15";
+      ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = "#FDE047"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(4, -7); ctx.lineTo(11, 0); ctx.lineTo(4, 7); ctx.stroke();
+    }} else if (u.id === "Xe_Tang") {{
       ctx.fillRect(-u.r, -u.r*0.85, u.r*2, u.r*1.7); ctx.strokeRect(-u.r, -u.r*0.85, u.r*2, u.r*1.7);
       ctx.fillRect(0, -3, u.r+9, 6);
       ctx.beginPath(); ctx.arc(0, 0, u.r*0.55, 0, Math.PI*2); ctx.fill(); ctx.stroke();
@@ -1314,7 +1415,7 @@ function drawUnit(u, isEnemy) {{
 
   ctx.restore();
 
-  if (!isEnemy && u.id === "Tho_Mo" && u.carryGold > 0) {{
+  if (u.carryGold > 0) {{
     ctx.beginPath();
     ctx.arc(u.x, u.y - u.r - 15, 3.5, 0, Math.PI * 2);
     ctx.fillStyle = "#FACC15";
@@ -1371,7 +1472,13 @@ function drawHoverTooltip() {{
     extraText = "Chuột phải Thợ Mỏ vào đây để chỉ định đào";
   }} else {{
     hpText = `Máu: ${{Math.ceil(u.hp)}} / ${{u.maxHp}}`;
-    extraText = u.isEnemy ? "Phe Địch" : (u.id === "Tho_Mo" ? (u.carryGold > 0 ? `Đang chở $${{u.carryGold}} vàng` : "Khai thác vàng") : (u.stance === "defend" ? "Phòng Thủ" : "Tấn Công"));
+    if (u.isMiner) {{
+      extraText = u.carryGold > 0 ? `Thợ Mỏ Địch • Đang chở $${{u.carryGold}} vàng` : "Thợ Mỏ Địch • Khai thác vàng";
+    }} else if (u.isEnemy) {{
+      extraText = "Phe Địch";
+    }} else {{
+      extraText = u.id === "Tho_Mo" ? (u.carryGold > 0 ? `Đang chở $${{u.carryGold}} vàng` : "Khai thác vàng") : (u.stance === "defend" ? "Phòng Thủ" : "Tấn Công");
+    }}
     if (u.hidden) extraText += " • Đang ẩn nấp";
     if (u.id === "HQ_BLUE" || u.id === "HQ_RED") extraText = "Công trình trọng yếu";
   }}
@@ -1433,6 +1540,10 @@ function render() {{
 
   enemies.forEach(en => {{
     if (isEnemyVisibleToPlayer(en)) drawUnit(en, true);
+  }});
+
+  enemyMiners.forEach(m => {{
+    if (isEnemyVisibleToPlayer(m)) drawUnit(m, true);
   }});
 
   bullets.forEach(b => {{
