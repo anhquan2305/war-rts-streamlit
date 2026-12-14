@@ -11,7 +11,7 @@ st.set_page_config(
 MAX_POP = 50
 MAX_ENEMY_POP = 50
 CENTER_CP_INCOME_PER_SEC = 12
-PREP_DURATION = 60.0
+PREP_DURATION = 20.0
 
 DIFFICULTY_CONFIG = {
     "Dễ": {
@@ -19,6 +19,7 @@ DIFFICULTY_CONFIG = {
         "max_enemies": 18,
         "max_enemy_tanks": 2,
         "enemy_hp_mult": 0.85,
+        "enemy_dmg_mult": 0.85,
         "enemy_spd_mult": 1.45,
         "batch_min": 1,
         "batch_max": 2,
@@ -30,6 +31,7 @@ DIFFICULTY_CONFIG = {
         "max_enemies": 30,
         "max_enemy_tanks": 3,
         "enemy_hp_mult": 1.0,
+        "enemy_dmg_mult": 1.0,
         "enemy_spd_mult": 1.65,
         "batch_min": 2,
         "batch_max": 3,
@@ -41,11 +43,12 @@ DIFFICULTY_CONFIG = {
         "max_enemies": 44,
         "max_enemy_tanks": 4,
         "enemy_hp_mult": 1.2,
+        "enemy_dmg_mult": 0.72,
         "enemy_spd_mult": 1.75,
         "batch_min": 2,
         "batch_max": 4,
         "heavy_chance": 0.24,
-        "desc": "Địch tấn công dồn dập, có giới hạn số Xe Tăng để đội hình đa dạng hơn."
+        "desc": "Địch đông và dồn dập nhưng sát thương đã được cân bằng lại để dễ phản công hơn."
     },
 }
 
@@ -382,6 +385,7 @@ function initMapFeatures() {{
   const w = canvas.width;
   const h = canvas.height;
   const hpMult = DIFF.enemy_hp_mult || 1.0;
+  const dmgMult = DIFF.enemy_dmg_mult || 1.0;
 
   blueHQ = {{
     id: "HQ_BLUE", name: "Nhà Chính Phe Xanh", isEnemy: false,
@@ -393,7 +397,7 @@ function initMapFeatures() {{
   }};
 
   const redTowerHp = Math.round(650 * hpMult);
-  const redTowerDmg = Math.round(28 * hpMult);
+  const redTowerDmg = Math.max(8, Math.round(28 * dmgMult));
 
   towers = [
     {{ id: "TOWER_BLUE_TOP", name: "Trụ Thủ Bắc (Ta)", isEnemy: false, isTower: true, x: 175, y: h / 2 - 115, r: 20, hp: 650, maxHp: 650, rng: 215, dmg: 28, rate: 1.1, fireCd: 0.4, angle: 0 }},
@@ -553,11 +557,14 @@ function spawnEnemy(type = "Bo_Binh") {{
   const isTank = type === "Xe_Tang";
   const isArtillery = type === "MLRS";
   const isRpg = type === "RPG";
-  const hpMult = DIFF.enemy_hp_mult;
+  const hpMult = DIFF.enemy_hp_mult || 1.0;
+  const dmgMult = DIFF.enemy_dmg_mult || 1.0;
   const spdMult = DIFF.enemy_spd_mult || 1.65;
 
   const baseHp = isTank ? 320 : (isArtillery ? 130 : (isRpg ? 80 : 85));
   const scaledHp = Math.round(baseHp * hpMult);
+  const baseDmg = isTank ? 45 : (isArtillery ? 30 : (isRpg ? 35 : 12));
+  const scaledDmg = Math.max(5, Math.round(baseDmg * dmgMult));
   const baseSpd = isTank ? 1.15 : (isArtillery ? 1.15 : (isRpg ? 1.65 : 1.85));
 
   enemies.push({{
@@ -568,7 +575,7 @@ function spawnEnemy(type = "Bo_Binh") {{
     angle: Math.PI, hp: scaledHp, maxHp: scaledHp,
     spd: +(baseSpd * spdMult * 0.65).toFixed(2),
     rng: isArtillery ? 325 : (isTank ? 185 : (isRpg ? 165 : 130)),
-    dmg: isTank ? 45 : (isArtillery ? 30 : (isRpg ? 35 : 12)),
+    dmg: scaledDmg,
     rate: isTank ? 2.3 : (isArtillery ? 4.2 : (isRpg ? 2.5 : 0.95)),
     r: isTank ? 17 : (isArtillery ? 15 : 11),
     fireCd: 0.4 + Math.random() * 0.6, guardingHq: false
