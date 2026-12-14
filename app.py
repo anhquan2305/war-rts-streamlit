@@ -16,44 +16,47 @@ DIFFICULTY_CONFIG = {
     "Dễ": {
         "spawn_interval": 5.0,
         "max_enemies": 14,
+        "max_enemy_tanks": 1,
         "enemy_hp_mult": 0.85,
         "enemy_spd_mult": 1.45,
         "batch_min": 1,
         "batch_max": 2,
-        "heavy_chance": 0.12,
+        "heavy_chance": 0.10,
         "desc": "Nhịp độ chậm, địch ít xe tăng — phù hợp làm quen chiến thuật."
     },
     "Thường": {
         "spawn_interval": 3.2,
         "max_enemies": 22,
+        "max_enemy_tanks": 2,
         "enemy_hp_mult": 1.0,
         "enemy_spd_mult": 1.65,
         "batch_min": 2,
         "batch_max": 3,
-        "heavy_chance": 0.25,
+        "heavy_chance": 0.18,
         "desc": "Cân bằng giữa phòng thủ cứ điểm và tổ chức phản công."
     },
     "Khó": {
-        "spawn_interval": 2.0,
-        "max_enemies": 32,
-        "enemy_hp_mult": 1.25,
-        "enemy_spd_mult": 1.8,
+        "spawn_interval": 2.2,
+        "max_enemies": 30,
+        "max_enemy_tanks": 3,
+        "enemy_hp_mult": 1.2,
+        "enemy_spd_mult": 1.75,
         "batch_min": 2,
         "batch_max": 4,
-        "heavy_chance": 0.42,
-        "desc": "Địch tấn công dồn dập với nhiều Xe Tăng và Pháo MLRS."
+        "heavy_chance": 0.24,
+        "desc": "Địch tấn công dồn dập, có giới hạn số Xe Tăng để đội hình đa dạng hơn."
     },
 }
 
 UNIT_CONFIG = [
-    {"key": "1", "id": "Bo_Binh", "name": "Bộ Binh", "cost": 50, "pop": 1, "cd": 1.0, "hp": 100, "spd": 3.1, "rng": 125, "vision": 175, "dmg": 15, "rate": 0.6, "r": 11, "color": "#2B6CB0", "accent": "#63B3ED", "canHide": True},
-    {"key": "2", "id": "UAV", "name": "UAV Trinh Sát", "cost": 70, "pop": 1, "cd": 1.5, "hp": 50, "spd": 5.6, "rng": 0, "vision": 300, "dmg": 0, "rate": 99, "r": 12, "color": "#1A365D", "accent": "#00E5FF", "canHide": False},
-    {"key": "3", "id": "RPG", "name": "Chống Tăng", "cost": 80, "pop": 1, "cd": 2.0, "hp": 85, "spd": 2.7, "rng": 165, "vision": 185, "dmg": 25, "rate": 2.4, "r": 11, "color": "#2C5282", "accent": "#4299E1", "canHide": True},
-    {"key": "4", "id": "Ban_Tia", "name": "Bắn Tỉa", "cost": 100, "pop": 2, "cd": 2.5, "hp": 60, "spd": 2.8, "rng": 265, "vision": 235, "dmg": 75, "rate": 2.8, "r": 11, "color": "#2B6CB0", "accent": "#90CDF4", "canHide": True},
-    {"key": "5", "id": "Xe_Tang", "name": "Xe Tăng", "cost": 200, "pop": 4, "cd": 4.0, "hp": 400, "spd": 2.0, "rng": 195, "vision": 190, "dmg": 60, "rate": 2.1, "r": 19, "color": "#1D4ED8", "accent": "#60A5FA", "canHide": False},
-    {"key": "6", "id": "MLRS", "name": "Pháo MLRS", "cost": 250, "pop": 5, "cd": 5.0, "hp": 140, "spd": 1.85, "rng": 355, "vision": 170, "dmg": 35, "rate": 4.5, "r": 17, "color": "#1E3A8A", "accent": "#38BDF8", "canHide": False},
-    {"key": "7", "id": "Tho_Mo", "name": "Thợ Mỏ", "cost": 60, "pop": 1, "cd": 1.2, "hp": 70, "spd": 2.9, "rng": 0, "vision": 165, "dmg": 0, "rate": 99, "r": 11, "color": "#0284C7", "accent": "#FACC15", "canHide": True},
-    {"key": "8", "id": "Phao_Binh", "name": "Pháo Binh", "cost": 150, "pop": 2, "cd": 2.6, "hp": 115, "spd": 2.35, "rng": 295, "vision": 220, "dmg": 40, "rate": 1.45, "r": 14, "color": "#1E40AF", "accent": "#7DD3FC", "canHide": False},
+    {"key": "1", "id": "Tho_Mo", "name": "Thợ Mỏ", "cost": 60, "pop": 1, "cd": 1.2, "hp": 70, "spd": 2.9, "rng": 0, "vision": 165, "dmg": 0, "rate": 99, "r": 11, "color": "#0284C7", "accent": "#FACC15", "canHide": True},
+    {"key": "2", "id": "Bo_Binh", "name": "Bộ Binh", "cost": 50, "pop": 1, "cd": 1.0, "hp": 100, "spd": 3.1, "rng": 125, "vision": 175, "dmg": 15, "rate": 0.6, "r": 11, "color": "#2B6CB0", "accent": "#63B3ED", "canHide": True},
+    {"key": "3", "id": "UAV", "name": "UAV Trinh Sát", "cost": 70, "pop": 1, "cd": 1.5, "hp": 50, "spd": 5.6, "rng": 0, "vision": 300, "dmg": 0, "rate": 99, "r": 12, "color": "#1A365D", "accent": "#00E5FF", "canHide": False},
+    {"key": "4", "id": "RPG", "name": "Chống Tăng", "cost": 80, "pop": 1, "cd": 2.0, "hp": 85, "spd": 2.7, "rng": 165, "vision": 185, "dmg": 25, "rate": 2.4, "r": 11, "color": "#2C5282", "accent": "#4299E1", "canHide": True},
+    {"key": "5", "id": "Ban_Tia", "name": "Bắn Tỉa", "cost": 100, "pop": 2, "cd": 2.5, "hp": 60, "spd": 2.8, "rng": 265, "vision": 235, "dmg": 75, "rate": 2.8, "r": 11, "color": "#2B6CB0", "accent": "#90CDF4", "canHide": True},
+    {"key": "6", "id": "Phao_Binh", "name": "Pháo Binh", "cost": 150, "pop": 2, "cd": 2.6, "hp": 115, "spd": 2.35, "rng": 295, "vision": 220, "dmg": 40, "rate": 1.45, "r": 14, "color": "#1E40AF", "accent": "#7DD3FC", "canHide": False},
+    {"key": "7", "id": "Xe_Tang", "name": "Xe Tăng", "cost": 200, "pop": 4, "cd": 4.0, "hp": 400, "spd": 2.0, "rng": 195, "vision": 190, "dmg": 60, "rate": 2.1, "r": 19, "color": "#1D4ED8", "accent": "#60A5FA", "canHide": False},
+    {"key": "8", "id": "MLRS", "name": "Pháo MLRS", "cost": 250, "pop": 5, "cd": 5.0, "hp": 140, "spd": 1.85, "rng": 355, "vision": 170, "dmg": 35, "rate": 4.5, "r": 17, "color": "#1E3A8A", "accent": "#38BDF8", "canHide": False},
 ]
 
 if "matches" not in st.session_state:
@@ -81,7 +84,7 @@ with st.sidebar:
         "- **Thợ Mỏ:** đào Mỏ Vàng (`+$80`/chuyến)\n"
         "- **Trụ Thủ 2 bên:** tự động khai hỏa và có thể phá hủy\n"
         "- **Cứ Điểm Trung Tâm:** giữ vững để nhận `+$12/s`\n"
-        "- Bộ Binh / UAV / Chống Tăng / Thợ Mỏ: `1` quân\n"
+        "- Thợ Mỏ / Bộ Binh / UAV / Chống Tăng: `1` quân\n"
         "- Bắn Tỉa / Pháo Binh: `2` quân | Xe Tăng: `4` quân | MLRS: `5` quân"
     )
 
@@ -591,6 +594,12 @@ function syncStanceButtons() {{
 
 function spawnEnemy(type = "Bo_Binh") {{
   if (enemies.length >= DIFF.max_enemies) return;
+  const activeTanks = enemies.filter(e => e.id === "Xe_Tang").length;
+  const maxTanks = DIFF.max_enemy_tanks || 3;
+  if (type === "Xe_Tang" && activeTanks >= maxTanks) {{
+    type = Math.random() < 0.5 ? "RPG" : "Bo_Binh";
+  }}
+
   const isTank = type === "Xe_Tang";
   const isArtillery = type === "MLRS";
   const isRpg = type === "RPG";
@@ -635,8 +644,8 @@ function spawnEnemyWave() {{
   for (let i = 0; i < batchSize; i++) {{
     const roll = Math.random();
     if (roll < DIFF.heavy_chance) {{
-      spawnEnemy(Math.random() < 0.7 ? "Xe_Tang" : "MLRS");
-    }} else if (roll < DIFF.heavy_chance + 0.28) {{
+      spawnEnemy(Math.random() < 0.55 ? "Xe_Tang" : "MLRS");
+    }} else if (roll < DIFF.heavy_chance + 0.30) {{
       spawnEnemy("RPG");
     }} else {{
       spawnEnemy("Bo_Binh");
