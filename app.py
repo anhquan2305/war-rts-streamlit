@@ -79,6 +79,7 @@ with st.sidebar:
         "- **Bấm chuột trái (khi đang chọn quân):** Hủy chọn quân\n\n"
         f"**Kinh tế & Quân số (Tối đa {MAX_POP}):**\n"
         "- **Thợ Mỏ:** đào Mỏ Vàng (`+$80`/chuyến)\n"
+        "- **Trụ Thủ 2 bên:** tự động khai hỏa và có thể phá hủy\n"
         "- **Cứ Điểm Trung Tâm:** giữ vững để nhận `+$12/s`\n"
         "- Bộ Binh / UAV / Chống Tăng / Thợ Mỏ: `1` quân\n"
         "- Bắn Tỉa / Pháo Binh: `2` quân | Xe Tăng: `4` quân | MLRS: `5` quân"
@@ -324,7 +325,7 @@ html_game = f"""
       </button>
     </div>
     <div class="cmd-hint" id="stanceStatus">
-      Lính chiến đấu spawn tách biệt khu Thợ Mỏ • Kéo chuột trái để chọn • Chuột phải chọn đích • Chuột trái hủy chọn
+      Trụ thủ 2 bên có thể phá hủy • Kéo chuột trái để chọn • Chuột phải chọn đích • Chuột trái hủy chọn
     </div>
   </div>
   <div class="bar" id="bar"></div>
@@ -356,7 +357,7 @@ fogCanvas.height = canvas.height;
 const fogCtx = fogCanvas.getContext("2d");
 
 let money = 200, enemyGold = 200, kills = 0, prepTimer = PREP_DURATION, centerIncomeTimer = 0, enemyTimer = 0;
-let units = [], enemies = [], enemyMiners = [], bullets = [], explosions = [], strongholds = [], hideSpots = [], goldMines = [];
+let units = [], enemies = [], enemyMiners = [], towers = [], bullets = [], explosions = [], strongholds = [], hideSpots = [], goldMines = [];
 let blueHQ = null, redHQ = null;
 let gameOver = false;
 let cooldowns = {{}}, dragBox = null;
@@ -386,6 +387,7 @@ function getUsedPop() {{
 function initMapFeatures() {{
   const w = canvas.width;
   const h = canvas.height;
+  const hpMult = DIFF.enemy_hp_mult || 1.0;
 
   blueHQ = {{
     id: "HQ_BLUE",
@@ -409,6 +411,16 @@ function initMapFeatures() {{
     hp: 2500,
     maxHp: 2500
   }};
+
+  const redTowerHp = Math.round(650 * hpMult);
+  const redTowerDmg = Math.round(28 * hpMult);
+
+  towers = [
+    {{ id: "TOWER_BLUE_TOP", name: "Trụ Thủ Bắc (Ta)", isEnemy: false, isTower: true, x: 175, y: h / 2 - 115, r: 20, hp: 650, maxHp: 650, rng: 215, dmg: 28, rate: 1.1, fireCd: 0.4, angle: 0 }},
+    {{ id: "TOWER_BLUE_BOT", name: "Trụ Thủ Nam (Ta)", isEnemy: false, isTower: true, x: 175, y: h / 2 + 115, r: 20, hp: 650, maxHp: 650, rng: 215, dmg: 28, rate: 1.1, fireCd: 0.4, angle: 0 }},
+    {{ id: "TOWER_RED_TOP",  name: "Trụ Thủ Bắc (Địch)", isEnemy: true,  isTower: true, x: w - 175, y: h / 2 - 115, r: 20, hp: redTowerHp, maxHp: redTowerHp, rng: 215, dmg: redTowerDmg, rate: 1.15, fireCd: 0.4, angle: Math.PI }},
+    {{ id: "TOWER_RED_BOT",  name: "Trụ Thủ Nam (Địch)", isEnemy: true,  isTower: true, x: w - 175, y: h / 2 + 115, r: 20, hp: redTowerHp, maxHp: redTowerHp, rng: 215, dmg: redTowerDmg, rate: 1.15, fireCd: 0.4, angle: Math.PI }}
+  ];
 
   strongholds = [
     {{ id: "CP_NORTH", name: "Tiền Đồn Bắc", x: Math.round(w * 0.34), y: Math.round(h * 0.22), r: 42, progress: 0, owner: "neutral" }},
@@ -551,7 +563,7 @@ function syncStanceButtons() {{
   btnDef.classList.remove("active");
 
   if (selected.length === 0) {{
-    statusEl.textContent = "Lính chiến đấu spawn tách biệt khu Thợ Mỏ • Kéo chuột trái để chọn • Chuột phải chọn đích • Chuột trái hủy chọn";
+    statusEl.textContent = "Trụ thủ 2 bên có thể phá hủy • Kéo chuột trái để chọn • Chuột phải chọn đích • Chuột trái hủy chọn";
     return;
   }}
 
@@ -676,6 +688,7 @@ function resetGame() {{
   units = [];
   enemies = [];
   enemyMiners = [];
+  towers = [];
   bullets = [];
   explosions = [];
   dragBox = null;
@@ -792,6 +805,9 @@ function isInsideHideSpot(x, y) {{
 
 function isRevealedToPlayer(x, y) {{
   if (Math.hypot(x - blueHQ.x, y - blueHQ.y) <= blueHQ.vision) return true;
+  for (const t of towers) {{
+    if (!t.isEnemy && Math.hypot(x - t.x, y - t.y) <= t.rng + 35) return true;
+  }}
   for (const cp of strongholds) {{
     if (cp.owner === "player" && Math.hypot(x - cp.x, y - cp.y) <= cp.r + 105) return true;
   }}
@@ -803,7 +819,7 @@ function isRevealedToPlayer(x, y) {{
 
 function isUnitVisibleToEnemy(u) {{
   if (!u.hidden) return true;
-  const allRed = [...enemies, ...enemyMiners];
+  const allRed = [...enemies, ...enemyMiners, ...towers.filter(t => t.isEnemy)];
   return allRed.some(en => dist(en, u) <= 55);
 }}
 
@@ -956,12 +972,61 @@ function updateEnemyMiner(m, dt) {{
   }}
 }}
 
+function updateTowers(dt) {{
+  towers.forEach(t => {{
+    if (t.fireCd > 0) t.fireCd -= dt;
+
+    let target = null, bestD = Infinity;
+    if (!t.isEnemy) {{
+      const hostiles = [...enemies, ...enemyMiners];
+      for (const en of hostiles) {{
+        if (!isEnemyVisibleToPlayer(en)) continue;
+        const d = dist(t, en);
+        if (d <= t.rng + en.r && d < bestD) {{
+          bestD = d;
+          target = en;
+        }}
+      }}
+    }} else {{
+      for (const u of units) {{
+        if (!isUnitVisibleToEnemy(u)) continue;
+        const d = dist(t, u);
+        if (d <= t.rng + u.r && d < bestD) {{
+          bestD = d;
+          target = u;
+        }}
+      }}
+    }}
+
+    if (target) {{
+      t.angle = Math.atan2(target.y - t.y, target.x - t.x);
+      if (t.fireCd <= 0) {{
+        t.fireCd = t.rate;
+        bullets.push({{
+          team: t.isEnemy ? "enemy" : "player",
+          ownerId: "Tower",
+          x: t.x,
+          y: t.y,
+          angle: t.angle,
+          dmg: t.dmg,
+          speed: 11.5,
+          splash: 0,
+          targetX: null,
+          targetY: null,
+          life: 75
+        }});
+      }}
+    }}
+  }});
+}}
+
 function updateHoveredUnit() {{
   hoveredUnit = null;
   let bestDist = Infinity;
 
-  const candidates = [blueHQ, ...goldMines, ...units];
+  const candidates = [blueHQ, ...goldMines, ...units, ...towers.filter(t => !t.isEnemy)];
   if (isRevealedToPlayer(redHQ.x, redHQ.y)) candidates.push(redHQ);
+  towers.filter(t => t.isEnemy && isRevealedToPlayer(t.x, t.y)).forEach(t => candidates.push(t));
   enemies.forEach(en => {{
     if (isEnemyVisibleToPlayer(en)) candidates.push(en);
   }});
@@ -1005,6 +1070,7 @@ function update(dt) {{
   updateStrongholds(dt);
   updateStealthStates();
   updateEnemyHqDefense();
+  updateTowers(dt);
 
   for (const k in cooldowns) if (cooldowns[k] > 0) cooldowns[k] = Math.max(0, cooldowns[k] - dt);
 
@@ -1017,9 +1083,9 @@ function update(dt) {{
     if (u.fireCd > 0) u.fireCd -= dt;
 
     let nearestTarget = null, bestD = Infinity;
-    const allHostiles = [...enemies, ...enemyMiners];
+    const allHostiles = [...enemies, ...enemyMiners, ...towers.filter(t => t.isEnemy && isRevealedToPlayer(t.x, t.y))];
     for (const en of allHostiles) {{
-      if (!isEnemyVisibleToPlayer(en)) continue;
+      if (!en.isTower && !isEnemyVisibleToPlayer(en)) continue;
       const d = dist(u, en);
       if (d < bestD) {{ bestD = d; nearestTarget = en; }}
     }}
@@ -1064,9 +1130,9 @@ function update(dt) {{
 
     let shootTarget = null, shootDist = Infinity;
     for (const en of allHostiles) {{
-      if (!isEnemyVisibleToPlayer(en)) continue;
+      if (!en.isTower && !isEnemyVisibleToPlayer(en)) continue;
       const d = dist(u, en);
-      if (d <= u.rng && d < shootDist) {{ shootDist = d; shootTarget = en; }}
+      if (d <= u.rng + (en.r || 0) * 0.5 && d < shootDist) {{ shootDist = d; shootTarget = en; }}
     }}
     if (!shootTarget && redHqVisible && distToRedHq <= u.rng + redHQ.r * 0.6) {{
       shootTarget = redHQ;
@@ -1099,8 +1165,9 @@ function update(dt) {{
     if (en.fireCd > 0) en.fireCd -= dt;
 
     let nearest = null, bestD = Infinity;
-    for (const u of units) {{
-      if (!isUnitVisibleToEnemy(u)) continue;
+    const friendlyTargets = [...units, ...towers.filter(t => !t.isEnemy)];
+    for (const u of friendlyTargets) {{
+      if (!u.isTower && !isUnitVisibleToEnemy(u)) continue;
       const d = dist(en, u);
       if (d < bestD) {{ bestD = d; nearest = u; }}
     }}
@@ -1113,7 +1180,7 @@ function update(dt) {{
       }}
     }}
 
-    if (nearest && bestD <= en.rng + (nearest === blueHQ ? blueHQ.r * 0.6 : 0)) {{
+    if (nearest && bestD <= en.rng + (nearest.r || 0) * 0.55) {{
       en.angle = Math.atan2(nearest.y - en.y, nearest.x - en.x);
       if (en.fireCd <= 0) {{
         en.fireCd = en.rate;
@@ -1149,9 +1216,11 @@ function update(dt) {{
       if (b.team === "player") {{
         hit = enemies.some(t => Math.hypot(b.x - t.x, b.y - t.y) <= t.r + 4) ||
               enemyMiners.some(t => Math.hypot(b.x - t.x, b.y - t.y) <= t.r + 4) ||
+              towers.some(t => t.isEnemy && Math.hypot(b.x - t.x, b.y - t.y) <= t.r + 4) ||
               Math.hypot(b.x - redHQ.x, b.y - redHQ.y) <= redHQ.r;
       }} else {{
         hit = units.some(t => Math.hypot(b.x - t.x, b.y - t.y) <= t.r + 4) ||
+              towers.some(t => !t.isEnemy && Math.hypot(b.x - t.x, b.y - t.y) <= t.r + 4) ||
               Math.hypot(b.x - blueHQ.x, b.y - blueHQ.y) <= blueHQ.r;
       }}
     }}
@@ -1169,6 +1238,12 @@ function update(dt) {{
             m.hp -= b.dmg;
           }}
         }});
+        towers.forEach(t => {{
+          if (t.isEnemy && Math.hypot(t.x - b.x, t.y - b.y) <= (b.splash || t.r + 6)) {{
+            const mult = (b.ownerId === "RPG" || b.ownerId === "Xe_Tang" || b.ownerId === "Phao_Binh" || b.ownerId === "MLRS") ? 1.5 : 1.0;
+            t.hp = Math.max(0, t.hp - b.dmg * mult);
+          }}
+        }});
         if (Math.hypot(redHQ.x - b.x, redHQ.y - b.y) <= (b.splash || redHQ.r + 6)) {{
           redHQ.hp = Math.max(0, redHQ.hp - b.dmg);
         }}
@@ -1176,6 +1251,12 @@ function update(dt) {{
         units.forEach(u => {{
           if (Math.hypot(u.x - b.x, u.y - b.y) <= u.r + 8) {{
             u.hp -= (u.id === "Xe_Tang" && b.ownerId === "Bo_Binh") ? 1 : b.dmg;
+          }}
+        }});
+        towers.forEach(t => {{
+          if (!t.isEnemy && Math.hypot(t.x - b.x, t.y - b.y) <= (b.splash || t.r + 6)) {{
+            const mult = (b.ownerId === "Xe_Tang" || b.ownerId === "RPG" || b.ownerId === "MLRS") ? 1.5 : 1.0;
+            t.hp = Math.max(0, t.hp - b.dmg * mult);
           }}
         }});
         if (Math.hypot(blueHQ.x - b.x, blueHQ.y - b.y) <= (b.splash || blueHQ.r + 6)) {{
@@ -1189,6 +1270,16 @@ function update(dt) {{
   }}
 
   units = units.filter(u => u.hp > 0);
+  towers = towers.filter(t => {{
+    if (t.hp <= 0) {{
+      explosions.push({{ x: t.x, y: t.y, r: 44, alpha: 0.95 }});
+      if (t.isEnemy) {{
+        money += 60;
+      }}
+      return false;
+    }}
+    return true;
+  }});
   enemies = enemies.filter(en => {{
     if (en.hp <= 0) {{ kills++; money += en.id === "Xe_Tang" ? 40 : 15; return false; }}
     return true;
@@ -1289,6 +1380,64 @@ function drawHideSpots() {{
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(187, 247, 208, 0.8)";
     ctx.fillText("Ẩn nấp", h.x, h.y + 3);
+    ctx.restore();
+  }});
+}}
+
+function drawTowers() {{
+  towers.forEach(t => {{
+    if (t.isEnemy && !isRevealedToPlayer(t.x, t.y)) return;
+    ctx.save();
+
+    const isBlue = !t.isEnemy;
+    const baseFill = isBlue ? "#1E3A8A" : "#7F1D1D";
+    const strokeCol = isBlue ? "#60A5FA" : "#F87171";
+
+    if (hoveredUnit === t) {{
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.r + 8, 0, Math.PI * 2);
+      ctx.strokeStyle = "#FDE047";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }}
+
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.rng, 0, Math.PI * 2);
+    ctx.strokeStyle = isBlue ? "rgba(56, 189, 248, 0.12)" : "rgba(239, 68, 68, 0.12)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+    ctx.fillStyle = baseFill;
+    ctx.fill();
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.rotate(t.angle);
+    ctx.fillStyle = "#0F172A";
+    ctx.fillRect(0, -3.5, t.r + 8, 7);
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(0, -3.5, t.r + 8, 7);
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fillStyle = isBlue ? "#2563EB" : "#DC2626";
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    const w = 44, pct = Math.max(0, t.hp / t.maxHp);
+    ctx.fillStyle = "rgba(0,0,0,0.75)";
+    ctx.fillRect(t.x - w / 2, t.y - t.r - 11, w, 5);
+    ctx.fillStyle = isBlue ? "#38BDF8" : "#EF4444";
+    ctx.fillRect(t.x - w / 2, t.y - t.r - 11, w * pct, 5);
+
     ctx.restore();
   }});
 }}
@@ -1568,6 +1717,9 @@ function drawFogOfWar() {{
   }}
 
   punchHole(blueHQ.x, blueHQ.y, blueHQ.vision);
+  towers.forEach(t => {{
+    if (!t.isEnemy) punchHole(t.x, t.y, t.rng + 35);
+  }});
   strongholds.forEach(cp => {{
     if (cp.owner === "player") punchHole(cp.x, cp.y, cp.r + 105);
   }});
@@ -1590,7 +1742,9 @@ function drawHoverTooltip() {{
     extraText = "Bấm chuột phải Thợ Mỏ vào đây để chỉ định đào";
   }} else {{
     hpText = `Máu: ${{Math.ceil(u.hp)}} / ${{u.maxHp}}`;
-    if (u.isMiner) {{
+    if (u.isTower) {{
+      extraText = u.isEnemy ? "Trụ Thủ Địch • Có thể phá hủy (+$60)" : "Trụ Thủ Phe Xanh • Tự động khai hỏa";
+    }} else if (u.isMiner) {{
       extraText = u.carryGold > 0 ? `Thợ Mỏ Địch • Đang chở $${{u.carryGold}} vàng` : "Thợ Mỏ Địch • Khai thác vàng";
     }} else if (u.isEnemy) {{
       extraText = u.guardingHq ? "Phe Địch • Thủ Nhà Chính" : "Phe Địch";
@@ -1644,6 +1798,7 @@ function render() {{
   drawHideSpots();
   drawGoldMines();
   drawStrongholds();
+  drawTowers();
   drawHQ(blueHQ);
   drawHQ(redHQ);
 
