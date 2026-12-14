@@ -8,7 +8,7 @@ st.set_page_config(
     layout="wide",
 )
 
-MAX_POP = 40
+MAX_POP = 50
 CENTER_CP_INCOME_PER_SEC = 12
 PREP_DURATION = 20.0
 
