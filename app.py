@@ -89,7 +89,7 @@ with st.sidebar:
         "- **Bấm chuột phải:** Chọn đích đến cho quân\n"
         "- **Bấm chuột trái (khi đang chọn quân):** Hủy chọn quân\n\n"
         f"**Kinh tế & Quân số (Tối đa {MAX_POP} mỗi bên):**\n"
-        "- **Thợ Mỏ:** đào Mỏ Vàng hoặc dựng **Hàng Rào** chắn địch\n"
+        "- **Thợ Mỏ:** đào Mỏ Vàng hoặc dựng **Hàng Rào** nằm ngang chắn địch\n"
         "- **Nâng cấp chỉ số:** tối đa **Lv.{MAX_UPGRADE_LV}** mỗi loại\n"
         "- **Trụ Thủ 2 bên:** tự động khai hỏa và có thể phá hủy\n"
         "- **Cứ Điểm Trung Tâm:** giữ vững để nhận `+$12/s`\n"
@@ -403,7 +403,7 @@ html_game = f"""
   <div class="upg-strip" id="upgStrip">
     <span class="upg-label">NÂNG CẤP (MAX Lv.{MAX_UPGRADE_LV}):</span>
     <button class="upg-btn" id="btnBuildFence" onclick="toggleFencePlacement()">
-      <span>🧱 Xây Hàng Rào</span>
+      <span>🧱 Hàng Rào Ngang</span>
       <span class="upg-cost">$50</span>
     </button>
     <button class="upg-btn" id="upg_dmg" onclick="buyUpgrade('dmg')">
@@ -443,6 +443,8 @@ const MAX_BULLETS = 150;
 const MAX_EXPLOSIONS = 24;
 const FENCE_COST = 50;
 const FENCE_HP = 360;
+const FENCE_HALF_W = 24;
+const FENCE_HALF_H = 7;
 
 const UPGRADE_BASE = {{
   dmg: {{ baseCost: 120, stepCost: 60 }},
@@ -639,7 +641,7 @@ function assignMinerToBuildFence(tx, ty) {{
   pool.sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty));
   const miner = pool[0];
   money -= FENCE_COST;
-  const site = {{ x: tx, y: ty, r: 16, progress: 0 }};
+  const site = {{ x: tx, y: ty, r: FENCE_HALF_W, progress: 0 }};
   pendingFences.push(site);
   miner.buildTarget = site;
   miner.buildTimer = 0;
@@ -863,7 +865,7 @@ function syncStanceButtons() {{
 
   const single = getSingleSelectedCombatUnit();
   if (placingFence) {{
-    statusEl.textContent = "Đang chọn vị trí dựng Hàng Rào ($50) • Bấm chuột trái vào bản đồ để đặt (Esc để hủy)";
+    statusEl.textContent = "Đang đặt Hàng Rào Ngang ($50) • Bấm chuột trái vào bản đồ để dựng (Esc để hủy)";
   }} else if (single) {{
     statusEl.textContent = `Đang chọn 1 đơn vị (${{single.name}}) • Lệnh [A]/[D] áp dụng toàn quân (trừ Thợ Mỏ)`;
   }} else if (selected.length > 0) {{
@@ -1104,6 +1106,10 @@ function issueMove(tx, ty) {{
 function dist(a, b) {{ return Math.hypot(a.x - b.x, a.y - b.y); }}
 function isInsideHideSpot(x, y) {{ return hideSpots.some(h => Math.hypot(x - h.x, y - h.y) <= h.r); }}
 
+function hitFenceBox(px, py, f, pad = 4) {{
+  return Math.abs(px - f.x) <= FENCE_HALF_W + pad && Math.abs(py - f.y) <= FENCE_HALF_H + pad;
+}}
+
 function isRevealedToPlayer(x, y) {{
   if (Math.hypot(x - blueHQ.x, y - blueHQ.y) <= blueHQ.vision) return true;
   for (const t of towers) if (!t.isEnemy && Math.hypot(x - t.x, y - t.y) <= t.rng + 35) return true;
@@ -1177,11 +1183,11 @@ function updateMinerUnit(u, dt) {{
     if (u.buildTimer >= 1.4) {{
       fences.push({{
         id: "FENCE_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-        name: "Hàng Rào",
+        name: "Hàng Rào Ngang",
         isFence: true,
         x: bt.x,
         y: bt.y,
-        r: 16,
+        r: FENCE_HALF_W,
         hp: FENCE_HP,
         maxHp: FENCE_HP
       }});
@@ -1297,8 +1303,11 @@ function updateHoveredUnit() {{
   enemyMiners.forEach(m => {{ if (isEnemyVisibleToPlayer(m)) candidates.push(m); }});
 
   for (const obj of candidates) {{
+    const isHit = obj.isFence
+      ? hitFenceBox(mousePos.x, mousePos.y, obj, 7)
+      : Math.hypot(mousePos.x - obj.x, mousePos.y - obj.y) <= obj.r + 8;
     const d = Math.hypot(mousePos.x - obj.x, mousePos.y - obj.y);
-    if (d <= obj.r + 8 && d < bestDist) {{ bestDist = d; hoveredUnit = obj; }}
+    if (isHit && d < bestDist) {{ bestDist = d; hoveredUnit = obj; }}
   }}
 }}
 
@@ -1459,7 +1468,7 @@ function update(dt) {{
               Math.hypot(b.x - redHQ.x, b.y - redHQ.y) <= redHQ.r;
       }} else {{
         hit = units.some(t => Math.hypot(b.x - t.x, b.y - t.y) <= t.r + 4) ||
-              fences.some(f => Math.hypot(b.x - f.x, b.y - f.y) <= f.r + 4) ||
+              fences.some(f => hitFenceBox(b.x, b.y, f, 4)) ||
               towers.some(t => !t.isEnemy && Math.hypot(b.x - t.x, b.y - t.y) <= t.r + 4) ||
               Math.hypot(b.x - blueHQ.x, b.y - blueHQ.y) <= blueHQ.r;
       }}
@@ -1479,7 +1488,10 @@ function update(dt) {{
         if (Math.hypot(redHQ.x - b.x, redHQ.y - b.y) <= (b.splash || redHQ.r + 6)) redHQ.hp = Math.max(0, redHQ.hp - b.dmg);
       }} else {{
         units.forEach(u => {{ if (Math.hypot(u.x - b.x, u.y - b.y) <= u.r + 8) u.hp -= (u.id === "Xe_Tang" && b.ownerId === "Bo_Binh") ? 1 : b.dmg; }});
-        fences.forEach(f => {{ if (Math.hypot(f.x - b.x, f.y - b.y) <= (b.splash || f.r + 6)) f.hp = Math.max(0, f.hp - b.dmg); }});
+        fences.forEach(f => {{
+          const hitF = b.splash > 0 ? Math.hypot(f.x - b.x, f.y - b.y) <= b.splash + FENCE_HALF_W * 0.5 : hitFenceBox(b.x, b.y, f, 6);
+          if (hitF) f.hp = Math.max(0, f.hp - b.dmg);
+        }});
         towers.forEach(t => {{
           if (!t.isEnemy && Math.hypot(t.x - b.x, t.y - b.y) <= (b.splash || t.r + 6)) {{
             const mult = (b.ownerId === "Xe_Tang" || b.ownerId === "RPG" || b.ownerId === "MLRS") ? 1.5 : 1.0;
@@ -1497,7 +1509,7 @@ function update(dt) {{
   const prevFenceLen = fences.length;
   fences = fences.filter(f => {{
     if (f.hp <= 0) {{
-      pushExplosion({{ x: f.x, y: f.y, r: 22, alpha: 0.75 }});
+      pushExplosion({{ x: f.x, y: f.y, r: 24, alpha: 0.75 }});
       return false;
     }}
     return true;
@@ -1594,13 +1606,13 @@ function drawFences() {{
     ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 3]);
-    ctx.fillRect(p.x - p.r, p.y - 7, p.r * 2, 14);
-    ctx.strokeRect(p.x - p.r, p.y - 7, p.r * 2, 14);
+    ctx.fillRect(p.x - FENCE_HALF_W, p.y - FENCE_HALF_H, FENCE_HALF_W * 2, FENCE_HALF_H * 2);
+    ctx.strokeRect(p.x - FENCE_HALF_W, p.y - FENCE_HALF_H, FENCE_HALF_W * 2, FENCE_HALF_H * 2);
     ctx.setLineDash([]);
     ctx.font = "bold 10px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = "#BAE6FD";
-    ctx.fillText(`${{Math.round(p.progress)}}%`, p.x, p.y - 12);
+    ctx.fillText(`${{Math.round(p.progress)}}%`, p.x, p.y - FENCE_HALF_H - 5);
     ctx.restore();
   }});
 
@@ -1608,27 +1620,28 @@ function drawFences() {{
     if (hoveredUnit === f) {{
       ctx.strokeStyle = "#FDE047";
       ctx.lineWidth = 2;
-      ctx.strokeRect(f.x - f.r - 3, f.y - 10, f.r * 2 + 6, 20);
+      ctx.strokeRect(f.x - FENCE_HALF_W - 3, f.y - FENCE_HALF_H - 3, (FENCE_HALF_W + 3) * 2, (FENCE_HALF_H + 3) * 2);
     }}
     ctx.fillStyle = "#334155";
     ctx.strokeStyle = "#94A3B8";
     ctx.lineWidth = 2;
-    ctx.fillRect(f.x - f.r, f.y - 7, f.r * 2, 14);
-    ctx.strokeRect(f.x - f.r, f.y - 7, f.r * 2, 14);
+    ctx.fillRect(f.x - FENCE_HALF_W, f.y - FENCE_HALF_H, FENCE_HALF_W * 2, FENCE_HALF_H * 2);
+    ctx.strokeRect(f.x - FENCE_HALF_W, f.y - FENCE_HALF_H, FENCE_HALF_W * 2, FENCE_HALF_H * 2);
 
     ctx.strokeStyle = "#38BDF8";
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(f.x - f.r + 4, f.y - 4); ctx.lineTo(f.x - f.r + 4, f.y + 4);
-    ctx.moveTo(f.x, f.y - 4); ctx.lineTo(f.x, f.y + 4);
-    ctx.moveTo(f.x + f.r - 4, f.y - 4); ctx.lineTo(f.x + f.r - 4, f.y + 4);
-    ctx.stroke();
+    for (let px = -FENCE_HALF_W + 6; px <= FENCE_HALF_W - 6; px += 8) {{
+      ctx.beginPath();
+      ctx.moveTo(f.x + px, f.y - FENCE_HALF_H + 2);
+      ctx.lineTo(f.x + px, f.y + FENCE_HALF_H - 2);
+      ctx.stroke();
+    }}
 
-    const w = 34, pct = Math.max(0, f.hp / f.maxHp);
+    const w = 42, pct = Math.max(0, f.hp / f.maxHp);
     ctx.fillStyle = "rgba(0,0,0,0.75)";
-    ctx.fillRect(f.x - w / 2, f.y - 14, w, 4);
+    ctx.fillRect(f.x - w / 2, f.y - FENCE_HALF_H - 7, w, 4);
     ctx.fillStyle = "#38BDF8";
-    ctx.fillRect(f.x - w / 2, f.y - 14, w * pct, 4);
+    ctx.fillRect(f.x - w / 2, f.y - FENCE_HALF_H - 7, w * pct, 4);
   }});
 
   if (placingFence && mousePos.x >= 0 && mousePos.y >= 0) {{
@@ -1637,8 +1650,8 @@ function drawFences() {{
     ctx.strokeStyle = "#38BDF8";
     ctx.lineWidth = 2;
     ctx.setLineDash([5, 4]);
-    ctx.fillRect(mousePos.x - 16, mousePos.y - 7, 32, 14);
-    ctx.strokeRect(mousePos.x - 16, mousePos.y - 7, 32, 14);
+    ctx.fillRect(mousePos.x - FENCE_HALF_W, mousePos.y - FENCE_HALF_H, FENCE_HALF_W * 2, FENCE_HALF_H * 2);
+    ctx.strokeRect(mousePos.x - FENCE_HALF_W, mousePos.y - FENCE_HALF_H, FENCE_HALF_W * 2, FENCE_HALF_H * 2);
     ctx.restore();
   }}
 }}
@@ -1926,19 +1939,19 @@ function drawHoverTooltip() {{
     extraText = "Bấm chuột phải Thợ Mỏ vào đây để chỉ định đào";
   }} else {{
     hpText = `Máu: ${{Math.ceil(u.hp)}} / ${{u.maxHp}}`;
-    if (u.isFence) extraText = "Hàng Rào Phe Xanh • Chắn đường & chịu đòn";
+    if (u.isFence) extraText = "Hàng Rào Ngang • Chắn đường & chịu đòn";
     else if (u.isTower) extraText = u.isEnemy ? "Trụ Thủ Địch • Phá hủy (+$60)" : "Trụ Thủ Phe Xanh";
     else if (u.isMiner) extraText = u.carryGold > 0 ? `Thợ Mỏ Địch • Chở $${{u.carryGold}} vàng` : "Thợ Mỏ Địch";
     else if (u.isEnemy) extraText = u.guardingHq ? "Phe Địch • Thủ Nhà Chính" : "Phe Địch";
-    else extraText = u.id === "Tho_Mo" ? (u.buildTarget ? "Đang dựng Hàng Rào" : (u.carryGold > 0 ? `Chở $${{u.carryGold}} vàng` : "Khai thác vàng")) : (u.stance === "defend" ? "Phòng Thủ" : "Tấn Công");
+    else extraText = u.id === "Tho_Mo" ? (u.buildTarget ? "Đang dựng Hàng Rào Ngang" : (u.carryGold > 0 ? `Chở $${{u.carryGold}} vàng` : "Khai thác vàng")) : (u.stance === "defend" ? "Phòng Thủ" : "Tấn Công");
     if (u.hidden) extraText += " • Ẩn nấp";
     if (u.id === "HQ_BLUE" || u.id === "HQ_RED") extraText = "Công trình trọng yếu";
   }}
 
   const boxW = 220, boxH = 52;
   let bx = Math.max(8, Math.min(canvas.width - boxW - 8, u.x - boxW / 2));
-  let by = u.y - u.r - boxH - 14;
-  if (by < 8) by = u.y + u.r + 14;
+  let by = u.y - (u.isFence ? FENCE_HALF_H : u.r) - boxH - 14;
+  if (by < 8) by = u.y + (u.isFence ? FENCE_HALF_H : u.r) + 14;
 
   ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
   ctx.strokeStyle = "#38BDF8";
