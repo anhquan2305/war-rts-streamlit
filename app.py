@@ -89,7 +89,7 @@ with st.sidebar:
         "- **Bấm chuột phải:** Chọn đích đến cho quân\n"
         "- **Bấm chuột trái (khi đang chọn quân):** Hủy chọn quân\n\n"
         f"**Kinh tế & Quân số (Tối đa {MAX_POP} mỗi bên):**\n"
-        "- **Thợ Mỏ:** đào Mỏ Vàng hoặc dựng **Hàng Rào** nằm ngang chắn địch\n"
+        "- **Thợ Mỏ:** đào Mỏ Vàng hoặc dựng **Hàng Rào** nằm dọc chắn địch\n"
         "- **Nâng cấp chỉ số:** tối đa **Lv.{MAX_UPGRADE_LV}** mỗi loại\n"
         "- **Trụ Thủ 2 bên:** tự động khai hỏa và có thể phá hủy\n"
         "- **Cứ Điểm Trung Tâm:** giữ vững để nhận `+$12/s`\n"
@@ -403,7 +403,7 @@ html_game = f"""
   <div class="upg-strip" id="upgStrip">
     <span class="upg-label">NÂNG CẤP (MAX Lv.{MAX_UPGRADE_LV}):</span>
     <button class="upg-btn" id="btnBuildFence" onclick="toggleFencePlacement()">
-      <span>🧱 Hàng Rào Ngang</span>
+      <span>🧱 Hàng Rào Dọc</span>
       <span class="upg-cost">$50</span>
     </button>
     <button class="upg-btn" id="upg_dmg" onclick="buyUpgrade('dmg')">
@@ -443,8 +443,8 @@ const MAX_BULLETS = 150;
 const MAX_EXPLOSIONS = 24;
 const FENCE_COST = 50;
 const FENCE_HP = 360;
-const FENCE_HALF_W = 24;
-const FENCE_HALF_H = 7;
+const FENCE_HALF_W = 7;
+const FENCE_HALF_H = 24;
 
 const UPGRADE_BASE = {{
   dmg: {{ baseCost: 120, stepCost: 60 }},
@@ -641,7 +641,7 @@ function assignMinerToBuildFence(tx, ty) {{
   pool.sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty));
   const miner = pool[0];
   money -= FENCE_COST;
-  const site = {{ x: tx, y: ty, r: FENCE_HALF_W, progress: 0 }};
+  const site = {{ x: tx, y: ty, r: FENCE_HALF_H, progress: 0 }};
   pendingFences.push(site);
   miner.buildTarget = site;
   miner.buildTimer = 0;
@@ -865,7 +865,7 @@ function syncStanceButtons() {{
 
   const single = getSingleSelectedCombatUnit();
   if (placingFence) {{
-    statusEl.textContent = "Đang đặt Hàng Rào Ngang ($50) • Bấm chuột trái vào bản đồ để dựng (Esc để hủy)";
+    statusEl.textContent = "Đang đặt Hàng Rào Dọc ($50) • Bấm chuột trái vào bản đồ để dựng (Esc để hủy)";
   }} else if (single) {{
     statusEl.textContent = `Đang chọn 1 đơn vị (${{single.name}}) • Lệnh [A]/[D] áp dụng toàn quân (trừ Thợ Mỏ)`;
   }} else if (selected.length > 0) {{
@@ -1183,11 +1183,11 @@ function updateMinerUnit(u, dt) {{
     if (u.buildTimer >= 1.4) {{
       fences.push({{
         id: "FENCE_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-        name: "Hàng Rào Ngang",
+        name: "Hàng Rào Dọc",
         isFence: true,
         x: bt.x,
         y: bt.y,
-        r: FENCE_HALF_W,
+        r: FENCE_HALF_H,
         hp: FENCE_HP,
         maxHp: FENCE_HP
       }});
@@ -1489,7 +1489,7 @@ function update(dt) {{
       }} else {{
         units.forEach(u => {{ if (Math.hypot(u.x - b.x, u.y - b.y) <= u.r + 8) u.hp -= (u.id === "Xe_Tang" && b.ownerId === "Bo_Binh") ? 1 : b.dmg; }});
         fences.forEach(f => {{
-          const hitF = b.splash > 0 ? Math.hypot(f.x - b.x, f.y - b.y) <= b.splash + FENCE_HALF_W * 0.5 : hitFenceBox(b.x, b.y, f, 6);
+          const hitF = b.splash > 0 ? Math.hypot(f.x - b.x, f.y - b.y) <= b.splash + FENCE_HALF_H * 0.5 : hitFenceBox(b.x, b.y, f, 6);
           if (hitF) f.hp = Math.max(0, f.hp - b.dmg);
         }});
         towers.forEach(t => {{
@@ -1630,14 +1630,14 @@ function drawFences() {{
 
     ctx.strokeStyle = "#38BDF8";
     ctx.lineWidth = 2;
-    for (let px = -FENCE_HALF_W + 6; px <= FENCE_HALF_W - 6; px += 8) {{
+    for (let py = -FENCE_HALF_H + 6; py <= FENCE_HALF_H - 6; py += 8) {{
       ctx.beginPath();
-      ctx.moveTo(f.x + px, f.y - FENCE_HALF_H + 2);
-      ctx.lineTo(f.x + px, f.y + FENCE_HALF_H - 2);
+      ctx.moveTo(f.x - FENCE_HALF_W + 2, f.y + py);
+      ctx.lineTo(f.x + FENCE_HALF_W - 2, f.y + py);
       ctx.stroke();
     }}
 
-    const w = 42, pct = Math.max(0, f.hp / f.maxHp);
+    const w = 34, pct = Math.max(0, f.hp / f.maxHp);
     ctx.fillStyle = "rgba(0,0,0,0.75)";
     ctx.fillRect(f.x - w / 2, f.y - FENCE_HALF_H - 7, w, 4);
     ctx.fillStyle = "#38BDF8";
@@ -1939,11 +1939,11 @@ function drawHoverTooltip() {{
     extraText = "Bấm chuột phải Thợ Mỏ vào đây để chỉ định đào";
   }} else {{
     hpText = `Máu: ${{Math.ceil(u.hp)}} / ${{u.maxHp}}`;
-    if (u.isFence) extraText = "Hàng Rào Ngang • Chắn đường & chịu đòn";
+    if (u.isFence) extraText = "Hàng Rào Dọc • Chắn đường & chịu đòn";
     else if (u.isTower) extraText = u.isEnemy ? "Trụ Thủ Địch • Phá hủy (+$60)" : "Trụ Thủ Phe Xanh";
     else if (u.isMiner) extraText = u.carryGold > 0 ? `Thợ Mỏ Địch • Chở $${{u.carryGold}} vàng` : "Thợ Mỏ Địch";
     else if (u.isEnemy) extraText = u.guardingHq ? "Phe Địch • Thủ Nhà Chính" : "Phe Địch";
-    else extraText = u.id === "Tho_Mo" ? (u.buildTarget ? "Đang dựng Hàng Rào Ngang" : (u.carryGold > 0 ? `Chở $${{u.carryGold}} vàng` : "Khai thác vàng")) : (u.stance === "defend" ? "Phòng Thủ" : "Tấn Công");
+    else extraText = u.id === "Tho_Mo" ? (u.buildTarget ? "Đang dựng Hàng Rào Dọc" : (u.carryGold > 0 ? `Chở $${{u.carryGold}} vàng` : "Khai thác vàng")) : (u.stance === "defend" ? "Phòng Thủ" : "Tấn Công");
     if (u.hidden) extraText += " • Ẩn nấp";
     if (u.id === "HQ_BLUE" || u.id === "HQ_RED") extraText = "Công trình trọng yếu";
   }}
