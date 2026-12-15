@@ -11,7 +11,7 @@ st.set_page_config(
 MAX_POP = 50
 MAX_ENEMY_POP = 50
 CENTER_CP_INCOME_PER_SEC = 12
-PREP_DURATION = 40.0
+PREP_DURATION = 20.0
 
 DIFFICULTY_CONFIG = {
     "Dễ": {
@@ -20,6 +20,7 @@ DIFFICULTY_CONFIG = {
         "max_enemy_tanks": 2,
         "enemy_hp_mult": 0.85,
         "enemy_dmg_mult": 0.85,
+        "enemy_heavy_dmg_mult": 0.85,
         "enemy_spd_mult": 1.45,
         "batch_min": 1,
         "batch_max": 2,
@@ -32,6 +33,7 @@ DIFFICULTY_CONFIG = {
         "max_enemy_tanks": 3,
         "enemy_hp_mult": 1.0,
         "enemy_dmg_mult": 1.0,
+        "enemy_heavy_dmg_mult": 1.0,
         "enemy_spd_mult": 1.65,
         "batch_min": 2,
         "batch_max": 3,
@@ -44,11 +46,12 @@ DIFFICULTY_CONFIG = {
         "max_enemy_tanks": 4,
         "enemy_hp_mult": 1.2,
         "enemy_dmg_mult": 0.72,
+        "enemy_heavy_dmg_mult": 0.55,
         "enemy_spd_mult": 1.75,
         "batch_min": 2,
         "batch_max": 4,
         "heavy_chance": 0.24,
-        "desc": "Địch đông và dồn dập nhưng sát thương đã được cân bằng lại để dễ phản công hơn."
+        "desc": "Địch đông nhưng sát thương lính thường, Xe Tăng và MLRS đã giảm để quân ta sống lâu hơn."
     },
 }
 
@@ -175,6 +178,42 @@ html_game = f"""
   }}
   button.reset:hover {{ background: #2b3a50; }}
   canvas {{ display: block; width: 100%; height: auto; background: #222e36; cursor: crosshair; }}
+  .unit-card {{
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    background: #101a29;
+    border-top: 1px solid #254163;
+    gap: 12px;
+    flex-wrap: wrap;
+  }}
+  .unit-card.visible {{ display: flex; }}
+  .unit-info {{ display: flex; flex-direction: column; gap: 4px; min-width: 220px; }}
+  .unit-title-row {{ display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #93C5FD; }}
+  .unit-stance-tag {{
+    font-size: 11px;
+    padding: 1px 7px;
+    border-radius: 4px;
+    background: #1e293b;
+    color: #e2e8f0;
+  }}
+  .hp-wrap {{ display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #f8fafc; }}
+  .hp-bar-bg {{
+    width: 150px;
+    height: 8px;
+    background: #090d16;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    overflow: hidden;
+  }}
+  .hp-bar-fill {{
+    height: 100%;
+    width: 100%;
+    background: #38bdf8;
+    transition: width 0.08s linear;
+  }}
+  .unit-card-actions {{ display: flex; gap: 8px; align-items: center; }}
   .cmd-strip {{
     display: flex;
     justify-content: space-between;
@@ -290,20 +329,43 @@ html_game = f"""
     </div>
   </div>
 
+  <div class="unit-card" id="singleUnitCard">
+    <div class="unit-info">
+      <div class="unit-title-row">
+        <span id="cardUnitName">Bộ Binh</span>
+        <span class="unit-stance-tag" id="cardUnitStance">Phòng Thủ</span>
+      </div>
+      <div class="hp-wrap">
+        <div class="hp-bar-bg">
+          <div class="hp-bar-fill" id="cardHpFill"></div>
+        </div>
+        <span id="cardHpText">100 / 100 HP</span>
+      </div>
+    </div>
+    <div class="unit-card-actions">
+      <button class="cmd-btn attack" id="btnSingleAttack" onclick="setStanceForSingleSelected('attack')">
+        <span>⚔️ Tấn Công Riêng</span>
+      </button>
+      <button class="cmd-btn defend" id="btnSingleDefend" onclick="setStanceForSingleSelected('defend')">
+        <span>🛡️ Phòng Thủ Riêng</span>
+      </button>
+    </div>
+  </div>
+
   <div class="cmd-strip">
     <div class="cmd-buttons">
-      <button class="cmd-btn attack" id="btnAttack" onclick="setStanceForSelected('attack')">
+      <button class="cmd-btn attack" id="btnAttack" onclick="setStanceForAllCombat('attack')">
         <span>⚔️ Tấn Công [A]</span>
       </button>
-      <button class="cmd-btn defend" id="btnDefend" onclick="setStanceForSelected('defend')">
+      <button class="cmd-btn defend" id="btnDefend" onclick="setStanceForAllCombat('defend')">
         <span>🛡️ Phòng Thủ [D]</span>
       </button>
-      <button class="cmd-btn hq-guard" id="btnGuardHq" onclick="orderSelectedToDefendHQ()">
+      <button class="cmd-btn hq-guard" id="btnGuardHq" onclick="orderAllCombatToDefendHQ()">
         <span>🏠 Thủ Nhà Chính [H]</span>
       </button>
     </div>
     <div class="cmd-hint" id="stanceStatus">
-      Tối đa 50 quân/bên • Kéo chuột trái để chọn • Chuột phải chọn đích • Chuột trái hủy chọn
+      Tấn Công / Phòng Thủ áp dụng cho toàn bộ quân (trừ Thợ Mỏ) • Chọn 1 lính để hiện bảng lệnh riêng
     </div>
   </div>
   <div class="bar" id="bar"></div>
@@ -327,6 +389,14 @@ const ENEMY_NAMES = {{
   "Tho_Mo_Dich": "Thợ Mỏ Địch"
 }};
 
+const ENEMY_COSTS = {{
+  "Tho_Mo_Dich": 60,
+  "Bo_Binh": 50,
+  "RPG": 80,
+  "Xe_Tang": 200,
+  "MLRS": 250
+}};
+
 const MAX_ENEMY_MINERS = 3;
 
 const canvas = document.getElementById("c");
@@ -338,6 +408,7 @@ fogCanvas.height = canvas.height;
 const fogCtx = fogCanvas.getContext("2d");
 
 let money = 200, enemyGold = 200, kills = 0, prepTimer = PREP_DURATION, centerIncomeTimer = 0, enemyTimer = 0, hudTimer = 0;
+let spawnSlotCounter = 0;
 let units = [], enemies = [], enemyMiners = [], towers = [], bullets = [], explosions = [], strongholds = [], hideSpots = [], goldMines = [];
 let blueHQ = null, redHQ = null;
 let gameOver = false;
@@ -369,6 +440,10 @@ function getUsedPop() {{
 
 function getTotalEnemyCount() {{
   return enemies.length + enemyMiners.length;
+}}
+
+function hasEnemyGoldForSpawn(cost) {{
+  return enemyGold > 0 && enemyGold >= cost;
 }}
 
 function pushBullet(b) {{
@@ -439,6 +514,10 @@ function makeFriendlyUnit(def, x, y) {{
 
 function spawnEnemyMiner() {{
   if (enemyMiners.length >= MAX_ENEMY_MINERS || getTotalEnemyCount() >= MAX_ENEMY_POP) return;
+  const cost = ENEMY_COSTS["Tho_Mo_Dich"] || 60;
+  if (!hasEnemyGoldForSpawn(cost)) return;
+  enemyGold -= cost;
+
   const spdMult = DIFF.enemy_spd_mult || 1.65;
   enemyMiners.push({{
     id: "Tho_Mo_Dich", name: ENEMY_NAMES["Tho_Mo_Dich"], isEnemy: true, isMiner: true,
@@ -451,13 +530,30 @@ function spawnEnemyMiner() {{
 }}
 
 function ensureEnemyMiners() {{
-  while (enemyMiners.length < MAX_ENEMY_MINERS && getTotalEnemyCount() < MAX_ENEMY_POP) spawnEnemyMiner();
+  while (enemyMiners.length < MAX_ENEMY_MINERS && getTotalEnemyCount() < MAX_ENEMY_POP) {{
+    const before = enemyMiners.length;
+    spawnEnemyMiner();
+    if (enemyMiners.length === before) break;
+  }}
 }}
 
 function getCombatSpawnPos() {{
+  const cols = 4;
+  const rows = 5;
+  const spacingX = 28;
+  const spacingY = 26;
+  const slot = spawnSlotCounter % (cols * rows);
+  spawnSlotCounter++;
+
+  const col = slot % cols;
+  const row = Math.floor(slot / cols);
+
+  const baseX = 212;
+  const baseY = canvas.height / 2 - ((rows - 1) * spacingY) / 2;
+
   return {{
-    x: 232 + (Math.random() - 0.5) * 28,
-    y: canvas.height / 2 + (Math.random() - 0.5) * 150
+    x: Math.min(canvas.width - 60, baseX + col * spacingX),
+    y: Math.max(40, Math.min(canvas.height - 40, baseY + row * spacingY))
   }};
 }}
 
@@ -478,73 +574,118 @@ function buyUnit(id) {{
   }}
 }}
 
-function setStanceForSelected(stance) {{
-  const selected = units.filter(u => u.selected && u.id !== "Tho_Mo");
-  if (selected.length === 0) return;
-  selected.forEach((u, idx) => {{
+function getSingleSelectedCombatUnit() {{
+  const selected = units.filter(u => u.selected);
+  if (selected.length !== 1) return null;
+  const u = selected[0];
+  if (u.id === "Tho_Mo") return null;
+  return u;
+}}
+
+function setStanceForSingleSelected(stance) {{
+  const u = getSingleSelectedCombatUnit();
+  if (!u) return;
+  u.stance = stance;
+  if (stance === "defend") {{
+    u.targetX = null;
+    u.targetY = null;
+  }} else if (stance === "attack") {{
+    u.targetX = redHQ.x - 45;
+    u.targetY = Math.max(70, Math.min(canvas.height - 70, redHQ.y));
+  }}
+  syncStanceButtons();
+}}
+
+function setStanceForAllCombat(stance) {{
+  const combatUnits = units.filter(u => u.id !== "Tho_Mo");
+  if (combatUnits.length === 0) return;
+  combatUnits.forEach((u, idx) => {{
     u.stance = stance;
     if (stance === "defend") {{
-      u.targetX = null; u.targetY = null;
+      u.targetX = null;
+      u.targetY = null;
     }} else if (stance === "attack") {{
-      const spreadY = (idx - (selected.length - 1) / 2) * 26;
+      const spreadY = (idx - (combatUnits.length - 1) / 2) * 18;
       u.targetX = redHQ.x - 45;
-      u.targetY = Math.max(70, Math.min(canvas.height - 70, redHQ.y + spreadY));
+      u.targetY = Math.max(60, Math.min(canvas.height - 60, redHQ.y + spreadY));
     }}
   }});
   syncStanceButtons();
 }}
 
-function orderSelectedToDefendHQ() {{
-  const selected = units.filter(u => u.selected && u.id !== "Tho_Mo");
-  if (selected.length === 0) return;
-  selected.forEach((u, idx) => {{
-    const angle = (idx / Math.max(1, selected.length)) * Math.PI * 2;
-    const radius = 56 + (idx % 2) * 16;
+function orderAllCombatToDefendHQ() {{
+  const combatUnits = units.filter(u => u.id !== "Tho_Mo");
+  if (combatUnits.length === 0) return;
+  combatUnits.forEach((u, idx) => {{
+    const angle = (idx / Math.max(1, combatUnits.length)) * Math.PI * 2;
+    const radius = 56 + (idx % 3) * 16;
     u.stance = "defend";
     u.targetX = Math.max(36, Math.min(canvas.width - 36, blueHQ.x + Math.cos(angle) * radius));
     u.targetY = Math.max(36, Math.min(canvas.height - 36, blueHQ.y + Math.sin(angle) * radius));
   }});
   syncStanceButtons();
-  document.getElementById("stanceStatus").textContent = `Đã lệnh ${{selected.length}} đơn vị quay về thủ Nhà Chính Xanh`;
+  document.getElementById("stanceStatus").textContent = `Đã lệnh toàn bộ ${{combatUnits.length}} quân chiến đấu (trừ Thợ Mỏ) quay về thủ Nhà Chính Xanh`;
+}}
+
+function syncSingleUnitCard() {{
+  const card = document.getElementById("singleUnitCard");
+  const single = getSingleSelectedCombatUnit();
+  if (!single) {{
+    card.classList.remove("visible");
+    return;
+  }}
+
+  card.classList.add("visible");
+  const curHp = Math.max(0, Math.ceil(single.hp));
+  const maxHp = Math.max(1, Math.ceil(single.maxHp));
+  const pct = Math.max(0, Math.min(100, (curHp / maxHp) * 100));
+
+  document.getElementById("cardUnitName").textContent = single.name;
+  const stanceTag = document.getElementById("cardUnitStance");
+  stanceTag.textContent = single.stance === "attack" ? "Tấn Công" : "Phòng Thủ";
+  stanceTag.style.background = single.stance === "attack" ? "#7f1d1d" : "#0369a1";
+  stanceTag.style.color = "#ffffff";
+
+  document.getElementById("cardHpText").textContent = `${{curHp}} / ${{maxHp}} HP`;
+  const fill = document.getElementById("cardHpFill");
+  fill.style.width = `${{pct}}%`;
+  fill.style.background = pct > 50 ? "#38bdf8" : (pct > 25 ? "#facc15" : "#ef4444");
+
+  document.getElementById("btnSingleAttack").classList.toggle("active", single.stance === "attack");
+  document.getElementById("btnSingleDefend").classList.toggle("active", single.stance === "defend");
 }}
 
 function syncStanceButtons() {{
   const btnAtk = document.getElementById("btnAttack");
   const btnDef = document.getElementById("btnDefend");
   const statusEl = document.getElementById("stanceStatus");
+  const combatAll = units.filter(u => u.id !== "Tho_Mo");
   const selected = units.filter(u => u.selected);
 
   btnAtk.classList.remove("active");
   btnDef.classList.remove("active");
 
-  if (selected.length === 0) {{
-    statusEl.textContent = "Tối đa 50 quân/bên • Kéo chuột trái để chọn • Chuột phải chọn đích • Chuột trái hủy chọn";
-    return;
+  if (combatAll.length > 0) {{
+    const atkAll = combatAll.filter(u => u.stance === "attack").length;
+    const defAll = combatAll.filter(u => u.stance === "defend").length;
+    if (atkAll === combatAll.length) btnAtk.classList.add("active");
+    else if (defAll === combatAll.length) btnDef.classList.add("active");
   }}
 
-  const combatSel = selected.filter(u => u.id !== "Tho_Mo");
-  const actionHint = "Bấm chuột phải chọn đích đến • Bấm chuột trái để hủy chọn";
-
-  if (combatSel.length === 0) {{
-    statusEl.textContent = `Đã chọn Thợ Mỏ • ${{actionHint}}`;
-    return;
-  }}
-
-  const atkCount = combatSel.filter(u => u.stance === "attack").length;
-  const defCount = combatSel.filter(u => u.stance === "defend").length;
-
-  if (atkCount > 0 && defCount === 0) {{
-    btnAtk.classList.add("active");
-    statusEl.textContent = `Đã chọn ${{combatSel.length}} đơn vị [TẤN CÔNG] • ${{actionHint}}`;
-  }} else if (defCount > 0 && atkCount === 0) {{
-    btnDef.classList.add("active");
-    statusEl.textContent = `Đã chọn ${{combatSel.length}} đơn vị [PHÒNG THỦ] • ${{actionHint}}`;
+  const single = getSingleSelectedCombatUnit();
+  if (single) {{
+    statusEl.textContent = `Đang chọn 1 đơn vị (${{single.name}}) • Lệnh [A]/[D] áp dụng toàn quân (trừ Thợ Mỏ)`;
+  }} else if (selected.length > 0) {{
+    statusEl.textContent = `Đã chọn ${{selected.length}} đơn vị • Chuột phải chọn đích • Lệnh [A]/[D] áp dụng toàn quân (trừ Thợ Mỏ)`;
   }} else {{
-    statusEl.textContent = `Đã chọn ${{combatSel.length}} đơn vị hỗn hợp • ${{actionHint}}`;
+    statusEl.textContent = "Tấn Công / Phòng Thủ áp dụng cho toàn bộ quân (trừ Thợ Mỏ) • Chọn 1 lính để hiện bảng lệnh riêng";
   }}
+
+  syncSingleUnitCard();
 }}
 
 function spawnEnemy(type = "Bo_Binh") {{
+  if (enemyGold <= 0) return;
   const modeCap = Math.min(DIFF.max_enemies, MAX_ENEMY_POP);
   if (enemies.length >= modeCap || getTotalEnemyCount() >= MAX_ENEMY_POP) return;
 
@@ -554,17 +695,31 @@ function spawnEnemy(type = "Bo_Binh") {{
     type = Math.random() < 0.5 ? "RPG" : "Bo_Binh";
   }}
 
+  let cost = ENEMY_COSTS[type] || 50;
+  if (!hasEnemyGoldForSpawn(cost)) {{
+    if (type !== "Bo_Binh" && hasEnemyGoldForSpawn(ENEMY_COSTS["Bo_Binh"])) {{
+      type = "Bo_Binh";
+      cost = ENEMY_COSTS["Bo_Binh"];
+    }} else {{
+      return;
+    }}
+  }}
+  enemyGold -= cost;
+
   const isTank = type === "Xe_Tang";
   const isArtillery = type === "MLRS";
+  const isHeavy = isTank || isArtillery;
   const isRpg = type === "RPG";
   const hpMult = DIFF.enemy_hp_mult || 1.0;
   const dmgMult = DIFF.enemy_dmg_mult || 1.0;
+  const heavyDmgMult = DIFF.enemy_heavy_dmg_mult !== undefined ? DIFF.enemy_heavy_dmg_mult : dmgMult;
   const spdMult = DIFF.enemy_spd_mult || 1.65;
 
   const baseHp = isTank ? 320 : (isArtillery ? 130 : (isRpg ? 80 : 85));
   const scaledHp = Math.round(baseHp * hpMult);
   const baseDmg = isTank ? 45 : (isArtillery ? 30 : (isRpg ? 35 : 12));
-  const scaledDmg = Math.max(5, Math.round(baseDmg * dmgMult));
+  const activeDmgMult = isHeavy ? heavyDmgMult : dmgMult;
+  const scaledDmg = Math.max(5, Math.round(baseDmg * activeDmgMult));
   const baseSpd = isTank ? 1.15 : (isArtillery ? 1.15 : (isRpg ? 1.65 : 1.85));
 
   enemies.push({{
@@ -583,7 +738,10 @@ function spawnEnemy(type = "Bo_Binh") {{
 }}
 
 function spawnEnemyWave() {{
+  if (enemyGold <= 0) return;
   spawnEnemyMiner();
+  if (enemyGold <= 0) return;
+
   const modeCap = Math.min(DIFF.max_enemies, MAX_ENEMY_POP);
   const available = Math.min(modeCap - enemies.length, MAX_ENEMY_POP - getTotalEnemyCount());
   if (available <= 0) return;
@@ -593,6 +751,7 @@ function spawnEnemyWave() {{
   const batchSize = Math.min(available, desiredBatch);
 
   for (let i = 0; i < batchSize; i++) {{
+    if (enemyGold <= 0) break;
     const roll = Math.random();
     if (roll < DIFF.heavy_chance) {{
       spawnEnemy(Math.random() < 0.55 ? "Xe_Tang" : "MLRS");
@@ -636,7 +795,7 @@ function endGame(playerWon) {{
 
 function resetGame() {{
   money = 200; enemyGold = 200; kills = 0; prepTimer = PREP_DURATION;
-  centerIncomeTimer = 0; enemyTimer = 0; hudTimer = 0; gameOver = false;
+  centerIncomeTimer = 0; enemyTimer = 0; hudTimer = 0; spawnSlotCounter = 0; gameOver = false;
   units = []; enemies = []; enemyMiners = []; towers = [];
   bullets = []; explosions = []; dragBox = null; hoveredUnit = null;
   fogDirty = true; lastFogSignature = "";
@@ -647,8 +806,9 @@ function resetGame() {{
   const minerDef = UNIT_DEFS.find(u => u.id === "Tho_Mo");
   const infDef = UNIT_DEFS.find(u => u.id === "Bo_Binh");
   units.push(makeFriendlyUnit(minerDef, 132, canvas.height / 2));
-  units.push(makeFriendlyUnit(infDef, 232, canvas.height / 2 - 42));
-  units.push(makeFriendlyUnit(infDef, 232, canvas.height / 2 + 42));
+  units.push(makeFriendlyUnit(infDef, 212, canvas.height / 2 - 26));
+  units.push(makeFriendlyUnit(infDef, 212, canvas.height / 2 + 26));
+  spawnSlotCounter = 2;
 
   ensureEnemyMiners();
   syncStanceButtons();
@@ -659,9 +819,9 @@ window.addEventListener("keydown", e => {{
   const def = UNIT_DEFS.find(u => u.key === e.key);
   if (def) {{ buyUnit(def.id); return; }}
   const k = e.key.toLowerCase();
-  if (k === "a") setStanceForSelected("attack");
-  if (k === "d") setStanceForSelected("defend");
-  if (k === "h") orderSelectedToDefendHQ();
+  if (k === "a") setStanceForAllCombat("attack");
+  if (k === "d") setStanceForAllCombat("defend");
+  if (k === "h") orderAllCombatToDefendHQ();
 }});
 
 canvas.addEventListener("contextmenu", e => e.preventDefault());
@@ -917,6 +1077,8 @@ function syncHudAndButtons() {{
     if (cd > 0) cdEl.textContent = cd.toFixed(1) + "s";
     btn.classList.toggle("disabled", money < def.cost || usedPop + def.pop > MAX_POP || cd > 0);
   }});
+
+  syncSingleUnitCard();
 }}
 
 function update(dt) {{
@@ -1540,4 +1702,4 @@ requestAnimationFrame(loop);
 </html>
 """
 
-components.html(html_game, height=805, scrolling=False)
+components.html(html_game, height=865, scrolling=False)
