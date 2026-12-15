@@ -10,6 +10,7 @@ st.set_page_config(
 
 MAX_POP = 50
 MAX_ENEMY_POP = 50
+MAX_UPGRADE_LV = 5
 CENTER_CP_INCOME_PER_SEC = 12
 PREP_DURATION = 20.0
 
@@ -89,6 +90,7 @@ with st.sidebar:
         "- **Bấm chuột trái (khi đang chọn quân):** Hủy chọn quân\n\n"
         f"**Kinh tế & Quân số (Tối đa {MAX_POP} mỗi bên):**\n"
         "- **Thợ Mỏ:** đào Mỏ Vàng hoặc dựng **Hàng Rào** chắn địch\n"
+        "- **Nâng cấp chỉ số:** tối đa **Lv.{MAX_UPGRADE_LV}** mỗi loại\n"
         "- **Trụ Thủ 2 bên:** tự động khai hỏa và có thể phá hủy\n"
         "- **Cứ Điểm Trung Tâm:** giữ vững để nhận `+$12/s`\n"
         "- Thợ Mỏ / Bộ Binh / UAV / Chống Tăng: `1` quân\n"
@@ -399,7 +401,7 @@ html_game = f"""
   </div>
 
   <div class="upg-strip" id="upgStrip">
-    <span class="upg-label">NÂNG CẤP:</span>
+    <span class="upg-label">NÂNG CẤP (MAX Lv.{MAX_UPGRADE_LV}):</span>
     <button class="upg-btn" id="btnBuildFence" onclick="toggleFencePlacement()">
       <span>🧱 Xây Hàng Rào</span>
       <span class="upg-cost">$50</span>
@@ -434,6 +436,7 @@ const UNIT_DEFS = {unit_json};
 const DIFF = {diff_json};
 const MAX_POP = {MAX_POP};
 const MAX_ENEMY_POP = {MAX_ENEMY_POP};
+const MAX_UPGRADE_LV = {MAX_UPGRADE_LV};
 const CENTER_INCOME = {CENTER_CP_INCOME_PER_SEC};
 const PREP_DURATION = {PREP_DURATION};
 const MAX_BULLETS = 150;
@@ -651,6 +654,7 @@ function assignMinerToBuildFence(tx, ty) {{
 
 function buyUpgrade(key) {{
   if (gameOver || !UPGRADE_BASE[key]) return;
+  if (upgrades[key] >= MAX_UPGRADE_LV) return;
   const cost = getUpgradeCost(key);
   if (money < cost) return;
   money -= cost;
@@ -689,10 +693,11 @@ function syncUpgradesUI() {{
   fenceBtn.classList.toggle("disabled", !placingFence && (money < FENCE_COST || !hasMiner));
 
   ["dmg", "hp", "mine", "vision"].forEach(k => {{
+    const isMax = upgrades[k] >= MAX_UPGRADE_LV;
     const cost = getUpgradeCost(k);
-    document.getElementById("lvl_" + k).textContent = `Lv.${{upgrades[k]}}`;
-    document.getElementById("cost_" + k).textContent = `$${{cost}}`;
-    document.getElementById("upg_" + k).classList.toggle("disabled", money < cost);
+    document.getElementById("lvl_" + k).textContent = isMax ? "MAX" : `Lv.${{upgrades[k]}}`;
+    document.getElementById("cost_" + k).textContent = isMax ? "—" : `$${{cost}}`;
+    document.getElementById("upg_" + k).classList.toggle("disabled", isMax || money < cost);
   }});
 }}
 
