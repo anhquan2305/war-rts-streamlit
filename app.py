@@ -88,6 +88,7 @@ with st.sidebar:
         "- **Kéo chuột trái:** Quét chọn quân\n"
         "- **Bấm chuột phải:** Chọn đích đến cho quân\n"
         "- **Bấm chuột trái (khi đang chọn quân):** Hủy chọn quân\n"
+        "- **Bấm/kéo Minimap (góc phải dưới):** Ra lệnh di chuyển quân toàn bản đồ\n"
         "- **Phím `R`:** Xoay hướng **Hàng Rào** (Dọc ↔ Ngang)\n\n"
         f"**Kinh tế & Quân số (Tối đa {MAX_POP} mỗi bên):**\n"
         "- **Thợ Mỏ:** đào Mỏ Vàng hoặc dựng **Hàng Rào** (xoay Dọc/Ngang tùy ý)\n"
@@ -225,20 +226,20 @@ html_game = f"""
     padding: 7px 10px;
     background: #111822;
     border-top: 1px solid #1e293b;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
   }}
-  .cmd-buttons {{ display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }}
+  .cmd-buttons {{ display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }}
   .cmd-btn {{
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
+    gap: 5px;
+    padding: 5px 10px;
     border-radius: 7px;
     border: 1.5px solid #334155;
     background: #1a2536;
     color: #e2e8f0;
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
   }}
@@ -249,7 +250,10 @@ html_game = f"""
   .cmd-btn.defend.active {{ background: #0369a1; color: #ffffff; }}
   .cmd-btn.hq-guard {{ border-color: #34d399; background: #102a25; color: #a7f3d0; }}
   .cmd-btn.hq-guard:hover {{ background: #065f46; color: #ffffff; }}
-  .cmd-hint {{ font-size: 11.5px; color: #94a3b8; }}
+  .cmd-btn.form-btn {{ border-color: #6366f1; background: #171c36; color: #c7d2fe; }}
+  .cmd-btn.form-btn:hover {{ background: #252d57; border-color: #818cf8; }}
+  .cmd-btn.form-btn.active-form {{ background: #3730a3; border-color: #a5b4fc; color: #ffffff; }}
+  .cmd-hint {{ font-size: 11px; color: #94a3b8; }}
   .upg-strip {{
     display: flex;
     align-items: center;
@@ -397,9 +401,21 @@ html_game = f"""
       <button class="cmd-btn hq-guard" id="btnGuardHq" onclick="orderAllCombatToDefendHQ()">
         <span>🏠 Thủ Nhà Chính [H]</span>
       </button>
+      <button class="cmd-btn form-btn" id="form_line_h" onclick="applyFormationToSelected('line_h')">
+        <span>↔️ Hàng Ngang</span>
+      </button>
+      <button class="cmd-btn form-btn" id="form_line_v" onclick="applyFormationToSelected('line_v')">
+        <span>↕️ Hàng Dọc</span>
+      </button>
+      <button class="cmd-btn form-btn" id="form_arc" onclick="applyFormationToSelected('arc')">
+        <span>🌙 Vòng Cung</span>
+      </button>
+      <button class="cmd-btn form-btn" id="form_square" onclick="applyFormationToSelected('square')">
+        <span>⏹️ Khối Vuông</span>
+      </button>
     </div>
     <div class="cmd-hint" id="stanceStatus">
-      Tấn Công / Phòng Thủ áp dụng cho toàn bộ quân (trừ Thợ Mỏ) • Chọn 1 lính để hiện bảng lệnh riêng
+      Lệnh [A]/[D] áp dụng toàn quân (trừ Thợ Mỏ) • Bấm Minimap góc phải dưới để điều quân
     </div>
   </div>
 
@@ -452,6 +468,8 @@ const FENCE_HP = 360;
 const FENCE_LEN_HALF = 24;
 const FENCE_THICK_HALF = 7;
 
+const MINIMAP = {{ w: 204, h: 112, pad: 12 }};
+
 const UPGRADE_BASE = {{
   dmg: {{ baseCost: 120, stepCost: 60 }},
   hp: {{ baseCost: 120, stepCost: 60 }},
@@ -485,10 +503,17 @@ fogCanvas.width = canvas.width;
 fogCanvas.height = canvas.height;
 const fogCtx = fogCanvas.getContext("2d");
 
+const miniFogCanvas = document.createElement("canvas");
+miniFogCanvas.width = MINIMAP.w;
+miniFogCanvas.height = MINIMAP.h;
+const miniFogCtx = miniFogCanvas.getContext("2d");
+
 let money = 200, enemyGold = 200, kills = 0, prepTimer = PREP_DURATION, centerIncomeTimer = 0, enemyTimer = 0, hudTimer = 0;
 let spawnSlotCounter = 0;
 let placingFence = false;
-let fenceOrientation = "vertical"; // "vertical" | "horizontal"
+let fenceOrientation = "vertical";
+let activeFormation = "arc";
+let minimapDragging = false;
 let upgrades = {{ dmg: 0, hp: 0, mine: 0, vision: 0 }};
 let units = [], enemies = [], enemyMiners = [], towers = [], fences = [], pendingFences = [], bullets = [], explosions = [], strongholds = [], hideSpots = [], goldMines = [];
 let blueHQ = null, redHQ = null;
@@ -514,6 +539,100 @@ UNIT_DEFS.forEach(def => {{
   btn.onclick = () => buyUnit(def.id);
   bar.appendChild(btn);
 }});
+
+function getMinimapRect() {{
+  return {{
+    x: canvas.width - MINIMAP.w - MINIMAP.pad,
+    y: canvas.height - MINIMAP.h - MINIMAP.pad,
+    w: MINIMAP.w,
+    h: MINIMAP.h
+  }};
+}}
+
+function isPointInMinimap(mx, my) {{
+  const r = getMinimapRect();
+  return mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h;
+}}
+
+function minimapToWorld(mx, my) {{
+  const r = getMinimapRect();
+  const nx = Math.max(0, Math.min(1, (mx - r.x) / r.w));
+  const ny = Math.max(0, Math.min(1, (my - r.y) / r.h));
+  return {{
+    x: Math.max(24, Math.min(canvas.width - 24, nx * canvas.width)),
+    y: Math.max(24, Math.min(canvas.height - 24, ny * canvas.height))
+  }};
+}}
+
+function computeFormationOffsets(count, mode) {{
+  if (count <= 0) return [];
+  if (count === 1) return [{{ dx: 0, dy: 0 }}];
+
+  const offsets = [];
+  if (mode === "line_h") {{
+    const step = 28;
+    const startX = -((count - 1) * step) / 2;
+    for (let i = 0; i < count; i++) {{
+      offsets.push({{ dx: startX + i * step, dy: 0 }});
+    }}
+  }} else if (mode === "line_v") {{
+    const step = 24;
+    const startY = -((count - 1) * step) / 2;
+    for (let i = 0; i < count; i++) {{
+      offsets.push({{ dx: 0, dy: startY + i * step }});
+    }}
+  }} else if (mode === "square") {{
+    const cols = Math.ceil(Math.sqrt(count));
+    const rows = Math.ceil(count / cols);
+    const step = 26;
+    const startX = -((cols - 1) * step) / 2;
+    const startY = -((rows - 1) * step) / 2;
+    for (let i = 0; i < count; i++) {{
+      const c = i % cols;
+      const r = Math.floor(i / cols);
+      offsets.push({{ dx: startX + c * step, dy: startY + r * step }});
+    }}
+  }} else {{
+    // "arc": vòng cung hướng về phía đông (địch)
+    const radius = Math.max(32, Math.min(84, count * 6.5));
+    const sweep = Math.min(Math.PI * 0.95, Math.max(0.45, count * 0.14));
+    for (let i = 0; i < count; i++) {{
+      const t = count === 1 ? 0 : (i / (count - 1)) - 0.5;
+      const ang = t * sweep;
+      offsets.push({{
+        dx: Math.cos(ang) * radius - radius * 0.45,
+        dy: Math.sin(ang) * radius
+      }});
+    }}
+  }}
+  return offsets;
+}}
+
+function applyFormationToSelected(mode) {{
+  activeFormation = mode;
+  syncFormationButtons();
+  const sel = units.filter(u => u.selected);
+  if (sel.length === 0) return;
+
+  const avgX = sel.reduce((s, u) => s + u.x, 0) / sel.length;
+  const avgY = sel.reduce((s, u) => s + u.y, 0) / sel.length;
+  const cx = sel.length === 1 && sel[0].targetX !== null ? sel[0].targetX : avgX;
+  const cy = sel.length === 1 && sel[0].targetY !== null ? sel[0].targetY : avgY;
+
+  const offs = computeFormationOffsets(sel.length, mode);
+  sel.forEach((u, idx) => {{
+    const o = offs[idx] || {{ dx: 0, dy: 0 }};
+    u.targetX = Math.max(24, Math.min(canvas.width - 24, cx + o.dx));
+    u.targetY = Math.max(24, Math.min(canvas.height - 24, cy + o.dy));
+  }});
+}}
+
+function syncFormationButtons() {{
+  ["line_h", "line_v", "arc", "square"].forEach(m => {{
+    const el = document.getElementById("form_" + m);
+    if (el) el.classList.toggle("active-form", activeFormation === m);
+  }});
+}}
 
 function getFenceDims(orientation) {{
   if (orientation === "horizontal") {{
@@ -895,11 +1014,12 @@ function syncStanceButtons() {{
   }} else if (single) {{
     statusEl.textContent = `Đang chọn 1 đơn vị (${{single.name}}) • Lệnh [A]/[D] áp dụng toàn quân (trừ Thợ Mỏ)`;
   }} else if (selected.length > 0) {{
-    statusEl.textContent = `Đã chọn ${{selected.length}} đơn vị • Chuột phải chọn đích • Lệnh [A]/[D] áp dụng toàn quân (trừ Thợ Mỏ)`;
+    statusEl.textContent = `Đã chọn ${{selected.length}} đơn vị • Chuột phải hoặc bấm Minimap để di chuyển đội hình`;
   }} else {{
-    statusEl.textContent = "Tấn Công / Phòng Thủ áp dụng cho toàn bộ quân (trừ Thợ Mỏ) • Chọn 1 lính để hiện bảng lệnh riêng";
+    statusEl.textContent = "Lệnh [A]/[D] áp dụng toàn quân (trừ Thợ Mỏ) • Bấm Minimap góc phải dưới để điều quân";
   }}
 
+  syncFormationButtons();
   syncSingleUnitCard();
 }}
 
@@ -997,6 +1117,7 @@ function endGame(playerWon) {{
   if (gameOver) return;
   gameOver = true;
   placingFence = false;
+  minimapDragging = false;
   canvas.classList.remove("placing");
   syncHudAndButtons();
   const overlay = document.getElementById("endOverlay");
@@ -1017,7 +1138,8 @@ function endGame(playerWon) {{
 function resetGame() {{
   money = 200; enemyGold = 200; kills = 0; prepTimer = PREP_DURATION;
   centerIncomeTimer = 0; enemyTimer = 0; hudTimer = 0; spawnSlotCounter = 0; gameOver = false;
-  placingFence = false; fenceOrientation = "vertical"; canvas.classList.remove("placing");
+  placingFence = false; fenceOrientation = "vertical"; activeFormation = "arc"; minimapDragging = false;
+  canvas.classList.remove("placing");
   upgrades = {{ dmg: 0, hp: 0, mine: 0, vision: 0 }};
   units = []; enemies = []; enemyMiners = []; towers = []; fences = []; pendingFences = [];
   bullets = []; explosions = []; dragBox = null; hoveredUnit = null;
@@ -1067,6 +1189,16 @@ canvas.addEventListener("mousedown", e => {{
   const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
   const my = (e.clientY - rect.top) * (canvas.height / rect.height);
 
+  if (isPointInMinimap(mx, my)) {{
+    if (e.button === 0 && units.some(u => u.selected)) {{
+      minimapDragging = true;
+      const wp = minimapToWorld(mx, my);
+      issueMove(wp.x, wp.y);
+      syncStanceButtons();
+    }}
+    return;
+  }}
+
   if (placingFence) {{
     if (e.button === 0) {{
       assignMinerToBuildFence(mx, my);
@@ -1090,14 +1222,26 @@ canvas.addEventListener("mousemove", e => {{
   const rect = canvas.getBoundingClientRect();
   mousePos.x = (e.clientX - rect.left) * (canvas.width / rect.width);
   mousePos.y = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+  if (minimapDragging && units.some(u => u.selected)) {{
+    const wp = minimapToWorld(mousePos.x, mousePos.y);
+    issueMove(wp.x, wp.y);
+    return;
+  }}
+
   if (dragBox) {{ dragBox.curX = mousePos.x; dragBox.curY = mousePos.y; }}
 }});
 
 canvas.addEventListener("mouseleave", () => {{
-  mousePos.x = -999; mousePos.y = -999; hoveredUnit = null;
+  mousePos.x = -999; mousePos.y = -999; hoveredUnit = null; minimapDragging = false;
+}});
+
+window.addEventListener("mouseup", () => {{
+  minimapDragging = false;
 }});
 
 canvas.addEventListener("mouseup", e => {{
+  if (minimapDragging) minimapDragging = false;
   if (!dragBox || e.button !== 0 || gameOver) return;
   const x1 = Math.min(dragBox.startX, dragBox.curX), y1 = Math.min(dragBox.startY, dragBox.curY);
   const x2 = Math.max(dragBox.startX, dragBox.curX), y2 = Math.max(dragBox.startY, dragBox.curY);
@@ -1120,10 +1264,13 @@ canvas.addEventListener("mouseup", e => {{
 
 function issueMove(tx, ty) {{
   const sel = units.filter(u => u.selected);
+  const offs = computeFormationOffsets(sel.length, activeFormation);
   sel.forEach((u, i) => {{
-    const ang = i * 1.1, rad = Math.min(28, sel.length * 4);
-    u.targetX = tx + Math.cos(ang) * rad;
-    u.targetY = ty + Math.sin(ang) * rad;
+    const o = offs[i] || {{ dx: 0, dy: 0 }};
+    const destX = Math.max(24, Math.min(canvas.width - 24, tx + o.dx));
+    const destY = Math.max(24, Math.min(canvas.height - 24, ty + o.dy));
+    u.targetX = destX;
+    u.targetY = destY;
     if (u.id === "Tho_Mo") {{
       u.buildTarget = null;
       u.buildTimer = 0;
@@ -1328,6 +1475,7 @@ function updateTowers(dt) {{
 
 function updateHoveredUnit() {{
   hoveredUnit = null;
+  if (isPointInMinimap(mousePos.x, mousePos.y)) return;
   let bestDist = Infinity;
   const candidates = [blueHQ, ...goldMines, ...fences, ...units, ...towers.filter(t => !t.isEnemy)];
   if (isRevealedToPlayer(redHQ.x, redHQ.y)) candidates.push(redHQ);
@@ -1687,7 +1835,7 @@ function drawFences() {{
     ctx.fillRect(f.x - w / 2, f.y - f.halfH - 7, w * pct, 4);
   }});
 
-  if (placingFence && mousePos.x >= 0 && mousePos.y >= 0) {{
+  if (placingFence && mousePos.x >= 0 && mousePos.y >= 0 && !isPointInMinimap(mousePos.x, mousePos.y)) {{
     const dims = getFenceDims(fenceOrientation);
     ctx.save();
     ctx.fillStyle = "rgba(56, 189, 248, 0.25)";
@@ -1973,6 +2121,103 @@ function drawFogOfWar() {{
   ctx.drawImage(fogCanvas, 0, 0);
 }}
 
+function drawMinimap() {{
+  const r = getMinimapRect();
+  const sx = r.w / canvas.width;
+  const sy = r.h / canvas.height;
+
+  ctx.save();
+  ctx.fillStyle = "#162129";
+  ctx.fillRect(r.x, r.y, r.w, r.h);
+
+  // Vẽ sương mù thu nhỏ
+  miniFogCtx.globalCompositeOperation = "source-over";
+  miniFogCtx.clearRect(0, 0, miniFogCanvas.width, miniFogCanvas.height);
+  miniFogCtx.fillStyle = "rgba(7, 11, 18, 0.72)";
+  miniFogCtx.fillRect(0, 0, miniFogCanvas.width, miniFogCanvas.height);
+
+  miniFogCtx.globalCompositeOperation = "destination-out";
+  miniFogCtx.fillStyle = "#000";
+  function revealMini(x, y, rad) {{
+    miniFogCtx.beginPath();
+    miniFogCtx.arc(x * sx, y * sy, Math.max(4, rad * sx), 0, Math.PI * 2);
+    miniFogCtx.fill();
+  }}
+  revealMini(blueHQ.x, blueHQ.y, blueHQ.vision);
+  towers.forEach(t => {{ if (!t.isEnemy) revealMini(t.x, t.y, t.rng + 35); }});
+  strongholds.forEach(cp => {{ if (cp.owner === "player") revealMini(cp.x, cp.y, cp.r + 105); }});
+  fences.forEach(f => revealMini(f.x, f.y, 130));
+  units.forEach(u => revealMini(u.x, u.y, u.vision));
+  ctx.drawImage(miniFogCanvas, r.x, r.y);
+
+  // Cứ điểm & Mỏ vàng
+  strongholds.forEach(cp => {{
+    ctx.beginPath();
+    ctx.arc(r.x + cp.x * sx, r.y + cp.y * sy, Math.max(3, cp.r * sx * 0.6), 0, Math.PI * 2);
+    ctx.strokeStyle = cp.owner === "player" ? "#38BDF8" : (cp.owner === "enemy" ? "#EF4444" : "rgba(148,163,184,0.5)");
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }});
+
+  goldMines.forEach(m => {{
+    if (m.goldLeft <= 0) return;
+    ctx.fillStyle = "#FACC15";
+    ctx.fillRect(r.x + m.x * sx - 1.5, r.y + m.y * sy - 1.5, 3, 3);
+  }});
+
+  // Hàng rào
+  fences.forEach(f => {{
+    ctx.fillStyle = "#94A3B8";
+    ctx.fillRect(r.x + f.x * sx - 1.5, r.y + f.y * sy - 2.5, 3, 5);
+  }});
+
+  // Nhà chính & Trụ thủ
+  ctx.fillStyle = "#3B82F6";
+  ctx.fillRect(r.x + blueHQ.x * sx - 4, r.y + blueHQ.y * sy - 4, 8, 8);
+
+  if (isRevealedToPlayer(redHQ.x, redHQ.y)) {{
+    ctx.fillStyle = "#EF4444";
+    ctx.fillRect(r.x + redHQ.x * sx - 4, r.y + redHQ.y * sy - 4, 8, 8);
+  }}
+
+  towers.forEach(t => {{
+    if (t.isEnemy && !isRevealedToPlayer(t.x, t.y)) return;
+    ctx.fillStyle = t.isEnemy ? "#F87171" : "#60A5FA";
+    ctx.beginPath();
+    ctx.arc(r.x + t.x * sx, r.y + t.y * sy, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }});
+
+  // Quân địch lộ diện
+  enemies.forEach(en => {{
+    if (!isEnemyVisibleToPlayer(en)) return;
+    ctx.fillStyle = "#EF4444";
+    ctx.beginPath();
+    ctx.arc(r.x + en.x * sx, r.y + en.y * sy, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+  }});
+
+  // Quân ta
+  units.forEach(u => {{
+    ctx.fillStyle = u.selected ? "#FDE047" : "#38BDF8";
+    ctx.beginPath();
+    ctx.arc(r.x + u.x * sx, r.y + u.y * sy, u.selected ? 3 : 2.3, 0, Math.PI * 2);
+    ctx.fill();
+  }});
+
+  // Khung viền Minimap
+  ctx.strokeStyle = "#38BDF8";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(r.x, r.y, r.w, r.h);
+
+  ctx.font = "bold 9px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#BAE6FD";
+  ctx.fillText("BẢN ĐỒ NHỎ", r.x + 5, r.y + 11);
+
+  ctx.restore();
+}}
+
 function drawHoverTooltip() {{
   if (!hoveredUnit) return;
   const u = hoveredUnit;
@@ -2060,6 +2305,7 @@ function render() {{
   }});
 
   drawFogOfWar();
+  drawMinimap();
 
   if (dragBox) {{
     const x = Math.min(dragBox.startX, dragBox.curX), y = Math.min(dragBox.startY, dragBox.curY);
