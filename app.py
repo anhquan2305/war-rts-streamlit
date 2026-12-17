@@ -389,7 +389,8 @@ html_template = """<!DOCTYPE html>
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
+    padding-bottom: 6px;
   }
   .wrap {
     position: relative;
@@ -404,28 +405,30 @@ html_template = """<!DOCTYPE html>
     display: none;
     justify-content: space-between;
     align-items: center;
-    padding: 8px 14px;
+    padding: 6px 12px;
     background: #0d233a;
     border-bottom: 1px solid #1d4ed8;
-    font-size: 12.5px;
+    font-size: 12px;
     color: #e0f2fe;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
   }
   .tutorial-banner.visible { display: flex; }
-  .tutorial-steps { display: flex; gap: 12px; flex-wrap: wrap; }
-  .t-step { padding: 2px 8px; border-radius: 5px; background: rgba(15, 23, 42, 0.75); border: 1px solid #38bdf8; }
+  .tutorial-steps { display: flex; gap: 8px; flex-wrap: wrap; }
+  .t-step { padding: 2px 7px; border-radius: 5px; background: rgba(15, 23, 42, 0.75); border: 1px solid #38bdf8; font-size: 11px; }
   .hud {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 9px 14px;
+    padding: 7px 12px;
     background: #0f1620;
     border-bottom: 1px solid #1e293b;
     font-weight: 700;
-    font-size: 13px;
+    font-size: 12.5px;
+    gap: 8px;
+    flex-wrap: wrap;
   }
-  .hud-left { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .hud-left { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
   .money { color: #FACC15; }
   .pop { color: #93C5FD; }
   .hq-hp { color: #38BDF8; }
@@ -434,7 +437,7 @@ html_template = """<!DOCTYPE html>
   .phase-badge {
     padding: 2px 8px;
     border-radius: 5px;
-    font-size: 12px;
+    font-size: 11.5px;
     background: #1e3a8a;
     color: #93C5FD;
     border: 1px solid #3b82f6;
@@ -452,6 +455,7 @@ html_template = """<!DOCTYPE html>
     border-radius: 6px;
     cursor: pointer;
     font-weight: 600;
+    font-size: 12px;
   }
   button.reset:hover { background: #2b3a50; }
   canvas { display: block; width: 100%; height: auto; background: #222e36; cursor: crosshair; }
@@ -460,26 +464,26 @@ html_template = """<!DOCTYPE html>
     display: none;
     justify-content: space-between;
     align-items: center;
-    padding: 8px 12px;
+    padding: 6px 12px;
     background: #101a29;
     border-top: 1px solid #254163;
-    gap: 12px;
+    gap: 10px;
     flex-wrap: wrap;
   }
   .unit-card.visible { display: flex; }
-  .unit-info { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
-  .unit-title-row { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #93C5FD; }
+  .unit-info { display: flex; flex-direction: column; gap: 3px; min-width: 210px; }
+  .unit-title-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: #93C5FD; }
   .unit-stance-tag {
-    font-size: 11px;
-    padding: 1px 7px;
+    font-size: 10.5px;
+    padding: 1px 6px;
     border-radius: 4px;
     background: #1e293b;
     color: #e2e8f0;
   }
-  .hp-wrap { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #f8fafc; }
+  .hp-wrap { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; color: #f8fafc; }
   .hp-bar-bg {
-    width: 150px;
-    height: 8px;
+    width: 140px;
+    height: 7px;
     background: #090d16;
     border: 1px solid #334155;
     border-radius: 4px;
@@ -491,28 +495,28 @@ html_template = """<!DOCTYPE html>
     background: #38bdf8;
     transition: width 0.08s linear;
   }
-  .unit-card-actions { display: flex; gap: 8px; align-items: center; }
+  .unit-card-actions { display: flex; gap: 6px; align-items: center; }
   .cmd-strip {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 7px 10px;
+    padding: 6px 10px;
     background: #111822;
     border-top: 1px solid #1e293b;
-    gap: 8px;
+    gap: 6px;
     flex-wrap: wrap;
   }
-  .cmd-buttons { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .cmd-buttons { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
   .cmd-btn {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 5px 10px;
-    border-radius: 7px;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 6px;
     border: 1.5px solid #334155;
     background: #1a2536;
     color: #e2e8f0;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 700;
     cursor: pointer;
   }
@@ -530,23 +534,23 @@ html_template = """<!DOCTYPE html>
   .upg-strip {
     display: flex;
     align-items: center;
-    gap: 7px;
-    padding: 7px 10px;
+    gap: 6px;
+    padding: 6px 10px;
     background: #0c131d;
     border-top: 1px solid #1e293b;
     flex-wrap: wrap;
   }
-  .upg-label { font-size: 11.5px; font-weight: 700; color: #94a3b8; margin-right: 2px; }
+  .upg-label { font-size: 11px; font-weight: 700; color: #94a3b8; margin-right: 2px; }
   .upg-btn {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 5px 10px;
-    border-radius: 7px;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 6px;
     border: 1.5px solid #2b4c7e;
     background: #132238;
     color: #e0f2fe;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 700;
     cursor: pointer;
   }
@@ -556,12 +560,12 @@ html_template = """<!DOCTYPE html>
   .upg-btn.rotate-btn:hover { background: #3f2f15; border-color: #fbbf24; }
   .upg-btn.disabled { opacity: 0.42; cursor: not-allowed; }
   .upg-cost { color: #FACC15; }
-  .upg-lvl { color: #7DD3FC; font-size: 10.5px; }
+  .upg-lvl { color: #7DD3FC; font-size: 10px; }
   .bar {
     display: grid;
     grid-template-columns: repeat(8, 1fr);
-    gap: 6px;
-    padding: 9px;
+    gap: 5px;
+    padding: 7px 8px;
     background: #0f1620;
     border-top: 1px solid #1e293b;
   }
@@ -569,8 +573,8 @@ html_template = """<!DOCTYPE html>
     position: relative;
     background: #152232;
     border: 1.5px solid #254163;
-    border-radius: 8px;
-    padding: 7px 4px;
+    border-radius: 7px;
+    padding: 6px 4px;
     color: #fff;
     cursor: pointer;
     display: flex;
@@ -582,12 +586,12 @@ html_template = """<!DOCTYPE html>
   .ubtn:hover { background: #1c334e; border-color: #3b82f6; }
   .ubtn.disabled { opacity: 0.4; cursor: not-allowed; border-color: #1a2a3a; }
   .utop { width: 100%; display: flex; justify-content: space-between; font-size: 10px; color: #94a3b8; }
-  .uname { font-size: 12px; font-weight: 700; color: #93C5FD; }
-  .ucost { font-size: 11.5px; font-weight: 700; color: #FACC15; }
+  .uname { font-size: 11.5px; font-weight: 700; color: #93C5FD; }
+  .ucost { font-size: 11px; font-weight: 700; color: #FACC15; }
   .cd {
     position: absolute; inset: 0; background: rgba(10,18,30,0.78);
     display: none; align-items: center; justify-content: center;
-    font-weight: 800; font-size: 14px; color: #60A5FA;
+    font-weight: 800; font-size: 13px; color: #60A5FA;
   }
   .overlay-end {
     position: absolute;
@@ -597,20 +601,20 @@ html_template = """<!DOCTYPE html>
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 14px;
+    gap: 12px;
     z-index: 20;
     text-align: center;
-    padding: 20px;
+    padding: 18px;
   }
-  .overlay-end h2 { font-size: 32px; letter-spacing: 1px; }
-  .overlay-end p { font-size: 15px; color: #cbd5e1; max-width: 560px; }
+  .overlay-end h2 { font-size: 30px; letter-spacing: 1px; }
+  .overlay-end p { font-size: 14px; color: #cbd5e1; max-width: 560px; }
   .overlay-end button {
     background: #2563eb;
     color: #fff;
     border: none;
-    padding: 10px 22px;
+    padding: 9px 20px;
     border-radius: 8px;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 700;
     cursor: pointer;
   }
@@ -642,7 +646,7 @@ html_template = """<!DOCTYPE html>
   </div>
 
   <div style="position: relative;">
-    <canvas id="c" width="1160" height="620"></canvas>
+    <canvas id="c" width="1160" height="560"></canvas>
     <div class="overlay-end" id="endOverlay">
       <h2 id="endTitle">CHIẾN THẮNG!</h2>
       <p id="endSubtitle">Nhà chính địch đã bị phá hủy hoàn toàn.</p>
@@ -757,7 +761,7 @@ const FACTION_DARK = STAGE.faction_dark || "#450A0A";
 const FACTION_LIGHT = STAGE.faction_light || "#FCA5A5";
 const FACTION_NAME = STAGE.faction_name || "Quân Địch";
 
-const MINIMAP = { w: 204, h: 112, pad: 12 };
+const MINIMAP = { w: 204, h: 104, pad: 10 };
 
 const UPGRADE_BASE = {
   dmg: { baseCost: 120, stepCost: 60 },
@@ -1012,12 +1016,12 @@ function initMapFeatures() {
 
   blueHQ = {
     id: "HQ_BLUE", name: "Nhà Chính Phe Xanh", isEnemy: false,
-    x: 80, y: h / 2, r: 36, hp: 2600, maxHp: 2600, baseVision: 280, vision: 280 + getVisionBonus()
+    x: 80, y: h / 2, r: 34, hp: 2600, maxHp: 2600, baseVision: 280, vision: 280 + getVisionBonus()
   };
   const redBaseHp = STAGE.enemy_hq_hp || 1100;
   redHQ = {
     id: "HQ_RED", name: `Nhà Chính ${FACTION_NAME}`, isEnemy: true,
-    x: w - 80, y: h / 2, r: 36, hp: redBaseHp, maxHp: redBaseHp
+    x: w - 80, y: h / 2, r: 34, hp: redBaseHp, maxHp: redBaseHp
   };
 
   const redTowerHp = Math.round(520 * hpMult);
@@ -1025,31 +1029,31 @@ function initMapFeatures() {
   const tCount = STAGE.tower_count || 1;
 
   const allTowers = [
-    { id: "TOWER_BLUE_TOP", name: "Trụ Thủ Bắc (Ta)", isEnemy: false, isTower: true, x: 175, y: h / 2 - 115, r: 20, hp: 680, maxHp: 680, rng: 220, dmg: 30, rate: 1.05, fireCd: 0.4, angle: 0 },
-    { id: "TOWER_BLUE_BOT", name: "Trụ Thủ Nam (Ta)", isEnemy: false, isTower: true, x: 175, y: h / 2 + 115, r: 20, hp: 680, maxHp: 680, rng: 220, dmg: 30, rate: 1.05, fireCd: 0.4, angle: 0 },
-    { id: "TOWER_RED_TOP",  name: `Trụ Thủ Bắc (${FACTION_NAME})`, isEnemy: true,  isTower: true, x: w - 175, y: h / 2 - 115, r: 20, hp: redTowerHp, maxHp: redTowerHp, rng: 205, dmg: redTowerDmg, rate: 1.25, fireCd: 0.4, angle: Math.PI },
-    { id: "TOWER_RED_BOT",  name: `Trụ Thủ Nam (${FACTION_NAME})`, isEnemy: true,  isTower: true, x: w - 175, y: h / 2 + 115, r: 20, hp: redTowerHp, maxHp: redTowerHp, rng: 205, dmg: redTowerDmg, rate: 1.25, fireCd: 0.4, angle: Math.PI }
+    { id: "TOWER_BLUE_TOP", name: "Trụ Thủ Bắc (Ta)", isEnemy: false, isTower: true, x: 175, y: h / 2 - 105, r: 19, hp: 680, maxHp: 680, rng: 220, dmg: 30, rate: 1.05, fireCd: 0.4, angle: 0 },
+    { id: "TOWER_BLUE_BOT", name: "Trụ Thủ Nam (Ta)", isEnemy: false, isTower: true, x: 175, y: h / 2 + 105, r: 19, hp: 680, maxHp: 680, rng: 220, dmg: 30, rate: 1.05, fireCd: 0.4, angle: 0 },
+    { id: "TOWER_RED_TOP",  name: `Trụ Thủ Bắc (${FACTION_NAME})`, isEnemy: true,  isTower: true, x: w - 175, y: h / 2 - 105, r: 19, hp: redTowerHp, maxHp: redTowerHp, rng: 205, dmg: redTowerDmg, rate: 1.25, fireCd: 0.4, angle: Math.PI },
+    { id: "TOWER_RED_BOT",  name: `Trụ Thủ Nam (${FACTION_NAME})`, isEnemy: true,  isTower: true, x: w - 175, y: h / 2 + 105, r: 19, hp: redTowerHp, maxHp: redTowerHp, rng: 205, dmg: redTowerDmg, rate: 1.25, fireCd: 0.4, angle: Math.PI }
   ];
   towers = allTowers.slice(0, Math.min(4, tCount));
 
   strongholds = [
-    { id: "CP_NORTH", name: "Tiền Đồn Bắc", x: Math.round(w * 0.34), y: Math.round(h * 0.22), r: 42, progress: 0, owner: "neutral" },
-    { id: "CP_MID",   name: "Cứ Điểm Trung Tâm (+$12/s)", x: Math.round(w * 0.50), y: Math.round(h * 0.50), r: 54, progress: 0, owner: "neutral" },
-    { id: "CP_SOUTH", name: "Tiền Đồn Nam", x: Math.round(w * 0.66), y: Math.round(h * 0.78), r: 42, progress: 0, owner: "neutral" }
+    { id: "CP_NORTH", name: "Tiền Đồn Bắc", x: Math.round(w * 0.34), y: Math.round(h * 0.22), r: 40, progress: 0, owner: "neutral" },
+    { id: "CP_MID",   name: "Cứ Điểm Trung Tâm (+$12/s)", x: Math.round(w * 0.50), y: Math.round(h * 0.50), r: 50, progress: 0, owner: "neutral" },
+    { id: "CP_SOUTH", name: "Tiền Đồn Nam", x: Math.round(w * 0.66), y: Math.round(h * 0.78), r: 40, progress: 0, owner: "neutral" }
   ];
 
   goldMines = [
-    { id: "GOLD_BLUE_1", name: "Mỏ Vàng Tây Bắc", x: 185, y: 155, r: 22, goldLeft: 7000, maxGold: 7000 },
-    { id: "GOLD_BLUE_2", name: "Mỏ Vàng Tây Nam", x: 185, y: h - 155, r: 22, goldLeft: 7000, maxGold: 7000 },
-    { id: "GOLD_RED_1",  name: "Mỏ Vàng Đông Bắc", x: w - 185, y: 155, r: 22, goldLeft: 6000, maxGold: 6000 },
-    { id: "GOLD_RED_2",  name: "Mỏ Vàng Đông Nam", x: w - 185, y: h - 155, r: 22, goldLeft: 6000, maxGold: 6000 }
+    { id: "GOLD_BLUE_1", name: "Mỏ Vàng Tây Bắc", x: 185, y: 135, r: 21, goldLeft: 7000, maxGold: 7000 },
+    { id: "GOLD_BLUE_2", name: "Mỏ Vàng Tây Nam", x: 185, y: h - 135, r: 21, goldLeft: 7000, maxGold: 7000 },
+    { id: "GOLD_RED_1",  name: "Mỏ Vàng Đông Bắc", x: w - 185, y: 135, r: 21, goldLeft: 6000, maxGold: 6000 },
+    { id: "GOLD_RED_2",  name: "Mỏ Vàng Đông Nam", x: w - 185, y: h - 135, r: 21, goldLeft: 6000, maxGold: 6000 }
   ];
 
   hideSpots = [
-    { x: 300, y: Math.round(h * 0.50), r: 42 },
-    { x: w - 300, y: Math.round(h * 0.50), r: 42 },
-    { x: Math.round(w * 0.50), y: 135, r: 40 },
-    { x: Math.round(w * 0.50), y: h - 135, r: 40 }
+    { x: 300, y: Math.round(h * 0.50), r: 40 },
+    { x: w - 300, y: Math.round(h * 0.50), r: 40 },
+    { x: Math.round(w * 0.50), y: 118, r: 38 },
+    { x: Math.round(w * 0.50), y: h - 118, r: 38 }
   ];
 }
 
@@ -1151,21 +1155,21 @@ function spawnEnemyMiner() {
     id: "Tho_Mo_Dich", name: ENEMY_NAMES["Tho_Mo_Dich"], isEnemy: true, isMiner: true,
     canHide: true, hidden: false,
     x: canvas.width - 135 + (Math.random() - 0.5) * 25,
-    y: canvas.height / 2 + (Math.random() - 0.5) * 80,
+    y: canvas.height / 2 + (Math.random() - 0.5) * 70,
     angle: Math.PI, hp: 65, maxHp: 65, spd: +(1.55 * spdMult * 0.6).toFixed(2),
     r: 11, carryGold: 0, mineTimer: 0, assignedMineId: null
   });
 }
 
 function getCombatSpawnPos() {
-  const cols = 4, rows = 5, spacingX = 28, spacingY = 26;
+  const cols = 4, rows = 5, spacingX = 28, spacingY = 24;
   const slot = spawnSlotCounter % (cols * rows);
   spawnSlotCounter++;
   const col = slot % cols, row = Math.floor(slot / cols);
   const baseX = 212, baseY = canvas.height / 2 - ((rows - 1) * spacingY) / 2;
   return {
     x: Math.min(canvas.width - 60, baseX + col * spacingX),
-    y: Math.max(40, Math.min(canvas.height - 40, baseY + row * spacingY))
+    y: Math.max(36, Math.min(canvas.height - 36, baseY + row * spacingY))
   };
 }
 
@@ -1179,7 +1183,7 @@ function buyUnit(id) {
   cooldowns[id] = def.cd;
 
   if (id === "Tho_Mo") {
-    units.push(makeFriendlyUnit(def, 132 + (Math.random() - 0.5) * 24, canvas.height / 2 + (Math.random() - 0.5) * 70));
+    units.push(makeFriendlyUnit(def, 132 + (Math.random() - 0.5) * 24, canvas.height / 2 + (Math.random() - 0.5) * 60));
   } else {
     const pos = getCombatSpawnPos();
     units.push(makeFriendlyUnit(def, pos.x, pos.y));
@@ -1200,7 +1204,7 @@ function setStanceForSingleSelected(stance) {
   if (stance === "defend") { u.targetX = null; u.targetY = null; }
   else if (stance === "attack") {
     u.targetX = redHQ.x - 45;
-    u.targetY = Math.max(70, Math.min(canvas.height - 70, redHQ.y));
+    u.targetY = Math.max(60, Math.min(canvas.height - 60, redHQ.y));
   }
   syncStanceButtons();
 }
@@ -1214,7 +1218,7 @@ function setStanceForAllCombat(stance) {
     else if (stance === "attack") {
       const spreadY = (idx - (combatUnits.length - 1) / 2) * 18;
       u.targetX = redHQ.x - 45;
-      u.targetY = Math.max(60, Math.min(canvas.height - 60, redHQ.y + spreadY));
+      u.targetY = Math.max(54, Math.min(canvas.height - 54, redHQ.y + spreadY));
     }
   });
   syncStanceButtons();
@@ -1332,7 +1336,7 @@ function spawnEnemy(type = "Bo_Binh") {
     id: type, name: ENEMY_NAMES[type] || FACTION_NAME, isEnemy: true,
     canHide: !isTank && !isArtillery, hidden: false,
     x: canvas.width - 125 - Math.random() * 35,
-    y: 80 + Math.random() * (canvas.height - 160),
+    y: 72 + Math.random() * (canvas.height - 144),
     angle: Math.PI, hp: scaledHp, maxHp: scaledHp,
     spd: +(baseSpd * spdMult * 0.6).toFixed(2),
     rng: isArtillery ? 315 : (isTank ? 185 : (isRpg ? 165 : 130)),
@@ -1411,8 +1415,8 @@ function resetGame() {
   const minerDef = UNIT_DEFS.find(u => u.id === "Tho_Mo");
   const infDef = UNIT_DEFS.find(u => u.id === "Bo_Binh");
   units.push(makeFriendlyUnit(minerDef, 132, canvas.height / 2));
-  units.push(makeFriendlyUnit(infDef, 212, canvas.height / 2 - 26));
-  units.push(makeFriendlyUnit(infDef, 212, canvas.height / 2 + 26));
+  units.push(makeFriendlyUnit(infDef, 212, canvas.height / 2 - 24));
+  units.push(makeFriendlyUnit(infDef, 212, canvas.height / 2 + 24));
   spawnSlotCounter = 2;
 
   spawnEnemyMiner();
@@ -2318,4 +2322,4 @@ html_game = (
     .replace("__PREP_DURATION__", str(PREP_DURATION))
 )
 
-components.html(html_game, height=940, scrolling=False)
+components.html(html_game, height=960, scrolling=True)
