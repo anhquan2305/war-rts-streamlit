@@ -701,6 +701,11 @@ const MAX_ENEMY_MINERS = 2;
 const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d", { alpha: false });
 
+const terrainCanvas = document.createElement("canvas");
+terrainCanvas.width = canvas.width;
+terrainCanvas.height = canvas.height;
+const terrainCtx = terrainCanvas.getContext("2d");
+
 const fogCanvas = document.createElement("canvas");
 fogCanvas.width = canvas.width;
 fogCanvas.height = canvas.height;
@@ -935,6 +940,83 @@ function applyStatsToAllFriendlyUnits() {
   fogDirty = true;
 }
 
+function buildTerrainCache() {
+  const w = terrainCanvas.width, h = terrainCanvas.height, g = terrainCtx;
+  g.clearRect(0, 0, w, h);
+
+  // Nền chuyển sắc
+  const bg = g.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, "#243642");
+  bg.addColorStop(0.5, "#1c2a33");
+  bg.addColorStop(1, "#29313d");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, w, h);
+
+  // Vùng lãnh thổ 2 phe (xanh bên trái, màu phe địch bên phải)
+  const bz = g.createRadialGradient(90, h / 2, 15, 90, h / 2, 360);
+  bz.addColorStop(0, "rgba(56,189,248,0.22)");
+  bz.addColorStop(1, "rgba(56,189,248,0)");
+  g.fillStyle = bz;
+  g.fillRect(0, 0, w * 0.55, h);
+
+  const rz = g.createRadialGradient(w - 90, h / 2, 15, w - 90, h / 2, 360);
+  rz.addColorStop(0, (typeof FACTION_COLOR !== "undefined" ? FACTION_COLOR : "#ef4444") + "2e");
+  rz.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = rz;
+  g.fillRect(w * 0.45, 0, w * 0.55, h);
+
+  // Lưới chiến thuật
+  g.strokeStyle = "rgba(186,230,253,0.065)";
+  g.lineWidth = 1;
+  for (let x = 0; x <= w; x += 58) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (let y = 0; y <= h; y += 56) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+
+  // Hành lang nối Nhà Chính <-> Tiền Đồn <-> Cứ Điểm Trung Tâm
+  const pts = [
+    [80, h * 0.5],
+    [w * 0.34, h * 0.22],
+    [w * 0.50, h * 0.50],
+    [w * 0.66, h * 0.78],
+    [w - 80, h * 0.5]
+  ];
+  const roads = [[0, 2, 34], [2, 4, 34], [0, 1, 22], [1, 2, 22], [2, 3, 22], [3, 4, 22]];
+  g.save();
+  g.lineCap = "round";
+  roads.forEach(([a, b, lw]) => {
+    g.beginPath(); g.moveTo(...pts[a]); g.lineTo(...pts[b]);
+    g.strokeStyle = "rgba(10,16,24,0.65)"; g.lineWidth = lw + 10; g.stroke();
+    g.beginPath(); g.moveTo(...pts[a]); g.lineTo(...pts[b]);
+    g.strokeStyle = "rgba(94,116,130,0.42)"; g.lineWidth = lw; g.stroke();
+    g.setLineDash([12, 14]);
+    g.beginPath(); g.moveTo(...pts[a]); g.lineTo(...pts[b]);
+    g.strokeStyle = "rgba(226,232,240,0.16)"; g.lineWidth = 2; g.stroke();
+    g.setLineDash([]);
+  });
+  g.restore();
+
+  // Cụm đá & vệt cỏ cố định theo seed màn
+  let s = (typeof STAGE !== "undefined" ? STAGE.stage : 1) * 97 + 13;
+  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  for (let i = 0; i < 65; i++) {
+    const x = 45 + rnd() * (w - 90), y = 35 + rnd() * (h - 70);
+    if (Math.hypot(x - w * 0.5, y - h * 0.5) < 85) continue;
+    const isGrass = rnd() > 0.45;
+    g.save();
+    g.translate(x, y);
+    g.rotate(rnd() * Math.PI);
+    g.fillStyle = isGrass ? "rgba(74,222,128,0.14)" : "rgba(148,163,184,0.18)";
+    g.beginPath();
+    g.ellipse(0, 0, 8 + rnd() * 10, 4 + rnd() * 5, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+
+  // Viền khung
+  g.strokeStyle = "rgba(125,211,252,0.22)";
+  g.lineWidth = 2;
+  g.strokeRect(8, 8, w - 16, h - 16);
+}
+
 function initMapFeatures() {
   const w = canvas.width;
   const h = canvas.height;
@@ -982,6 +1064,8 @@ function initMapFeatures() {
     { x: Math.round(w * 0.50), y: 112, r: 38 },
     { x: Math.round(w * 0.50), y: h - 112, r: 38 }
   ];
+
+  buildTerrainCache();
 }
 
 function makeFriendlyUnit(def, x, y) {
@@ -2051,48 +2135,75 @@ function update(dt) {
 }
 
 function drawSymmetryAxis() {
+  ctx.save();
+  ctx.setLineDash([6, 6]);
   ctx.beginPath();
-  ctx.moveTo(canvas.width / 2, 0);
-  ctx.lineTo(canvas.width / 2, canvas.height);
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+  ctx.moveTo(canvas.width / 2, 10);
+  ctx.lineTo(canvas.width / 2, canvas.height - 10);
+  ctx.strokeStyle = "rgba(226, 232, 240, 0.22)";
   ctx.lineWidth = 1.5;
   ctx.stroke();
+  ctx.restore();
 }
 
 function drawGoldMines() {
   goldMines.forEach(m => {
     if (m.goldLeft <= 0) return;
+    const glow = ctx.createRadialGradient(m.x, m.y, 4, m.x, m.y, m.r + 12);
+    glow.addColorStop(0, "rgba(250, 204, 21, 0.34)");
+    glow.addColorStop(1, "rgba(250, 204, 21, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r + 12, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.beginPath();
     ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(250, 204, 21, 0.2)";
+    ctx.fillStyle = "rgba(120, 83, 14, 0.55)";
     ctx.fill();
     ctx.strokeStyle = "#FACC15";
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(m.x, m.y, 8, 0, Math.PI * 2);
-    ctx.fillStyle = "#EAB308";
-    ctx.fill();
+
+    [[-6, -3, 5], [6, -2, 4.5], [0, 5, 5.5]].forEach(([ox, oy, rad]) => {
+      ctx.beginPath();
+      ctx.arc(m.x + ox, m.y + oy, rad, 0, Math.PI * 2);
+      ctx.fillStyle = "#FDE047";
+      ctx.fill();
+    });
+
     ctx.font = "bold 10px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillStyle = "#FDE047";
-    ctx.fillText(`$${m.goldLeft}`, m.x, m.y - m.r - 5);
+    ctx.fillStyle = "#FEF08A";
+    ctx.fillText(`$${m.goldLeft}`, m.x, m.y - m.r - 6);
   });
 }
 
 function drawHideSpots() {
   hideSpots.forEach(h => {
+    ctx.save();
     ctx.beginPath();
     ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(22, 101, 52, 0.34)";
+    ctx.fillStyle = "rgba(22, 101, 52, 0.36)";
     ctx.fill();
-    ctx.strokeStyle = "rgba(74, 222, 128, 0.45)";
-    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = "rgba(74, 222, 128, 0.58)";
+    ctx.lineWidth = 1.6;
     ctx.stroke();
-    ctx.font = "10px system-ui, sans-serif";
+    ctx.setLineDash([]);
+
+    [[-12, -8, 12], [11, -7, 11], [0, 10, 13]].forEach(([ox, oy, rad]) => {
+      ctx.beginPath();
+      ctx.arc(h.x + ox, h.y + oy, rad, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(34, 197, 94, 0.24)";
+      ctx.fill();
+    });
+
+    ctx.font = "bold 10px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(187, 247, 208, 0.85)";
+    ctx.fillStyle = "#DCFCE7";
     ctx.fillText("Ẩn nấp", h.x, h.y + 3);
+    ctx.restore();
   });
 }
 
@@ -2218,10 +2329,22 @@ function drawHQ(hq) {
 }
 
 function drawStrongholds() {
+  const pulse = (performance.now() * 0.0012) % 1;
   strongholds.forEach(cp => {
-    let ringColor = "rgba(148, 163, 184, 0.5)", fillColor = "rgba(148, 163, 184, 0.08)";
-    if (cp.owner === "player") { ringColor = "#38BDF8"; fillColor = "rgba(56, 189, 248, 0.14)"; }
-    else if (cp.owner === "enemy") { ringColor = FACTION_COLOR; fillColor = "rgba(239, 68, 68, 0.12)"; }
+    let ringColor = "rgba(148, 163, 184, 0.55)", fillColor = "rgba(148, 163, 184, 0.09)";
+    if (cp.owner === "player") { ringColor = "#38BDF8"; fillColor = "rgba(56, 189, 248, 0.16)"; }
+    else if (cp.owner === "enemy") { ringColor = FACTION_COLOR; fillColor = "rgba(239, 68, 68, 0.14)"; }
+
+    if (cp.id === "CP_MID") {
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, cp.r * (0.45 + pulse * 0.65), 0, Math.PI * 2);
+      ctx.strokeStyle = cp.owner === "player"
+        ? `rgba(56, 189, 248, ${(1 - pulse) * 0.5})`
+        : `rgba(250, 204, 21, ${(1 - pulse) * 0.45})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
     ctx.beginPath();
     ctx.arc(cp.x, cp.y, cp.r, 0, Math.PI * 2);
     ctx.fillStyle = fillColor;
@@ -2426,7 +2549,7 @@ function drawFogOfWar() {
     fogDirty = false;
     fogCtx.globalCompositeOperation = "source-over";
     fogCtx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
-    fogCtx.fillStyle = "rgba(9, 14, 22, 0.65)";
+    fogCtx.fillStyle = "rgba(9, 14, 22, 0.36)";
     fogCtx.fillRect(0, 0, fogCanvas.width, fogCanvas.height);
     fogCtx.globalCompositeOperation = "destination-out";
     fogCtx.fillStyle = "#000";
@@ -2448,11 +2571,10 @@ function drawFogOfWar() {
 function drawMinimap() {
   const r = getMinimapRect(), sx = r.w / canvas.width, sy = r.h / canvas.height;
   ctx.save();
-  ctx.fillStyle = "#162129";
-  ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.drawImage(terrainCanvas, r.x, r.y, r.w, r.h);
   miniFogCtx.globalCompositeOperation = "source-over";
   miniFogCtx.clearRect(0, 0, miniFogCanvas.width, miniFogCanvas.height);
-  miniFogCtx.fillStyle = "rgba(7, 11, 18, 0.7)";
+  miniFogCtx.fillStyle = "rgba(7, 11, 18, 0.42)";
   miniFogCtx.fillRect(0, 0, miniFogCanvas.width, miniFogCanvas.height);
   miniFogCtx.globalCompositeOperation = "destination-out";
   miniFogCtx.fillStyle = "#000";
@@ -2561,8 +2683,7 @@ function drawHoverTooltip() {
 }
 
 function render() {
-  ctx.fillStyle = "#222e36";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(terrainCanvas, 0, 0);
   drawSymmetryAxis();
   drawHideSpots();
   drawGoldMines();
