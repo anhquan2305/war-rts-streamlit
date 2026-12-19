@@ -3,7 +3,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 st.set_page_config(
-    page_title="RTS 1v1 Online & Luyện Tập",
+    page_title="RTS Chiến Dịch & 1v1 Online",
     page_icon="⚔️",
     layout="wide",
 )
@@ -20,16 +20,32 @@ UNIT_CONFIG = [
 ]
 
 with st.sidebar:
-    st.title("⚔️ Chiến Dịch")
+    st.title("⚔️ Chiến Dịch & 1v1")
+    mode = st.radio("Chế độ:", ["Chiến dịch (Địch tự spawn)", "1v1 Online (WebSocket)", "Luyện tập (Sandbox)"])
+    room_code = st.text_input("Mã phòng 1v1", value="PHONG-01", disabled=mode.startswith("Chiến dịch"))
+    side = st.selectbox(
+        "Phe của bạn",
+        ["blue", "red"],
+        index=0,
+        disabled=mode.startswith("Chiến dịch"),
+        format_func=lambda s: "🔵 Phe Xanh (Trái)" if s == "blue" else "🔴 Phe Đỏ (Phải)",
+    )
+    relay_url = st.text_input(
+        "URL Relay WebSocket (wss://...)",
+        value="ws://localhost:8765",
+        disabled=mode.startswith("Chiến dịch"),
+        help="Dùng wss:// từ Render/Railway/Fly.io để 2 máy khác mạng chơi 1v1.",
+    )
     st.caption("Chuột trái: kéo chọn | Chuột phải: điều quân | 1-8: gọi nhanh | H: giữ vị trí | S: dừng.")
 
-st.markdown("### ⚔️ Chế Độ Chiến Dịch")
+mode_key = "campaign" if mode.startswith("Chiến dịch") else ("pvp" if mode.startswith("1v1") else "practice")
+st.markdown(f"### {'⚔️ Chiến Dịch' if mode_key == 'campaign' else ('🌐 1v1 Online' if mode_key == 'pvp' else '🧪 Luyện Tập')} — Phòng `{room_code}`")
 
 cfg = {
-    "mode": "campaign",
-    "room": "CAMPAIGN",
-    "side": "blue",
-    "relayUrl": "",
+    "mode": mode_key,
+    "room": room_code.strip() or "PHONG-01",
+    "side": "blue" if mode_key == "campaign" else side,
+    "relayUrl": relay_url.strip(),
     "maxPop": 50,
 }
 
@@ -61,13 +77,13 @@ html_code = """<!DOCTYPE html>
   <div class="hud">
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
       <span class="status" id="netStatus">🔌 Chờ kết nối...</span>
-      <span class="pill" style="color:#FACC15;">💰 <span id="gold">500</span></span>
+      <span class="pill" style="color:#FACC15;">💰 <span id="gold">450</span></span>
       <span class="pill" style="color:#60A5FA;">👥 Pop: <span id="pop">0</span>/50</span>
       <span class="pill" style="color:#38BDF8;">🏰 Xanh: <span id="hpBlue">2600</span></span>
       <span class="pill" style="color:#F87171;">🏴 Đỏ: <span id="hpRed">2600</span></span>
     </div>
     <div style="display:flex;gap:6px;align-items:center;">
-      <button id="btnHold" onclick="orderHold()">🛡️ Giữ vị trí (H)</button>
+      <button onclick="orderHold()">🛡️ Giữ vị trí (H)</button>
       <button onclick="orderStop()">⏹️ Dừng (S)</button>
       <button onclick="resetMatch()">🔄 Ván mới</button>
     </div>
@@ -80,7 +96,7 @@ html_code = """<!DOCTYPE html>
     </div>
   </div>
   <div class="tools" id="spawnBar"></div>
-  <div class="tools" id="sandboxBar" style="display:none !important;">
+  <div class="tools" id="sandboxBar" style="display:none;">
     <button id="btnFog" onclick="toggleFog()">👁️ Fog: TẮT</button>
     <button onclick="addGold(5000)">💰 +5000 Vàng</button>
     <button onclick="healBases()">❤️ Hồi đầy Nhà Chính</button>
@@ -97,9 +113,9 @@ const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
 
 let ws = null;
-let fogEnabled = false;
-let freeSpawn = false;
-let gold = 450;
+let fogEnabled = CFG.mode === "pvp";
+let freeSpawn = CFG.mode === "practice";
+let gold = CFG.mode === "practice" ? 9999 : 450;
 let hpBlue = 2600, hpRed = 2600;
 let gameOver = false;
 let entities = [];
@@ -153,7 +169,6 @@ function drawTree(tctx, x, y, r) {
 
 function buildTerrainCache() {
   const tctx = terrainCache.getContext("2d");
-
   const bg = tctx.createLinearGradient(0, 0, 0, canvas.height);
   bg.addColorStop(0, "#24382a");
   bg.addColorStop(0.5, "#2d4332");
@@ -263,7 +278,6 @@ const spawnBar = document.getElementById("spawnBar");
 UNITS.forEach(u => {
   const b = document.createElement("button");
   b.textContent = `${u.tag} [${u.key}] ${u.name} ($${u.cost})`;
-  b.title = u.canAttack ? `HP ${u.hp} | DMG ${u.dmg} | Tầm ${u.rng} | Pop ${u.pop}` : `HP ${u.hp} | Hỗ trợ/Kinh tế | Pop ${u.pop}`;
   b.onclick = () => sendOrSpawnUnit(CFG.side, u.id);
   spawnBar.appendChild(b);
 });
@@ -278,9 +292,17 @@ function syncSandboxButtons() {
   btnFree.classList.toggle("active", freeSpawn);
 }
 
-document.getElementById("netStatus").textContent = "⚔️ Chiến dịch (Địch tự spawn)";
-
 function setStatus(txt) { document.getElementById("netStatus").textContent = txt; }
+
+if (CFG.mode === "practice") {
+  document.getElementById("sandboxBar").style.display = "flex";
+  setStatus("🧪 Luyện tập (Offline)");
+  syncSandboxButtons();
+} else if (CFG.mode === "pvp") {
+  connectRelay();
+} else {
+  setStatus("⚔️ Chiến dịch (Địch tự spawn)");
+}
 
 function connectRelay() {
   if (!CFG.relayUrl) return setStatus("⚠️ Thiếu URL Relay");
@@ -353,7 +375,6 @@ function applyCmd(cmd, fromRemote) {
       type: def.id,
       role: def.role || "infantry",
       name: def.name,
-      tag: def.tag || "•",
       pop: def.pop || 1,
       canHide: !!def.canHide,
       canAttack: !!def.canAttack && (def.dmg || 0) > 0,
@@ -365,7 +386,6 @@ function applyCmd(cmd, fromRemote) {
       vision: def.vision || 180,
       dmg: def.canAttack ? (def.dmg || 0) : 0,
       r: def.r,
-      color: isBlue ? def.color : "#B91C1C",
       accent: isBlue ? def.accent : "#FCA5A5",
       tx: def.role === "miner" ? mine.x : (isBlue ? canvas.width - 135 : 135),
       ty: def.role === "miner" ? mine.y : (canvas.height / 2 + (Math.random() - 0.5) * 60),
@@ -390,13 +410,9 @@ function applyCmd(cmd, fromRemote) {
       });
     }
   } else if (cmd.action === "hold") {
-    entities.filter(e => e.side === cmd.side && cmd.ids.includes(e.id)).forEach(e => {
-      e.hold = true; e.tx = e.x; e.ty = e.y;
-    });
+    entities.filter(e => e.side === cmd.side && cmd.ids.includes(e.id)).forEach(e => { e.hold = true; e.tx = e.x; e.ty = e.y; });
   } else if (cmd.action === "stop") {
-    entities.filter(e => e.side === cmd.side && cmd.ids.includes(e.id)).forEach(e => {
-      e.hold = false; e.tx = e.x; e.ty = e.y;
-    });
+    entities.filter(e => e.side === cmd.side && cmd.ids.includes(e.id)).forEach(e => { e.hold = false; e.tx = e.x; e.ty = e.y; });
   } else if (cmd.action === "reset") {
     entities = []; projectiles = []; particles = []; floatingTexts = []; moveMarkers = [];
     initTurrets();
@@ -405,7 +421,7 @@ function applyCmd(cmd, fromRemote) {
     enemyWaveCount = 0;
     gameOver = false;
     document.getElementById("endBanner").style.display = "none";
-    gold = 450;
+    gold = CFG.mode === "practice" ? 9999 : 450;
   }
 }
 
@@ -507,29 +523,37 @@ function spawnBurst(x, y, color, count = 8) {
 function finishMatch(winnerSide) {
   if (gameOver) return;
   gameOver = true;
-  const banner = document.getElementById("endBanner");
   const title = document.getElementById("endTitle");
-  title.textContent = winnerSide === "blue" ? "🏆 CHIẾN THẮNG CHIẾN DỊCH!" : "💀 NHÀ CHÍNH XANH BỊ PHÁ HỦY!";
-  banner.style.display = "flex";
+  if (CFG.mode === "campaign") {
+    title.textContent = winnerSide === "blue" ? "🏆 CHIẾN THẮNG CHIẾN DỊCH!" : "💀 NHÀ CHÍNH XANH BỊ PHÁ HỦY!";
+  } else if (CFG.mode === "practice") {
+    title.textContent = winnerSide === "blue" ? "🏆 Phe Xanh phá hủy Nhà Chính Đỏ!" : "💥 Nhà Chính Xanh bị phá hủy!";
+  } else {
+    title.textContent = winnerSide === CFG.side ? "🏆 CHIẾN THẮNG!" : "💀 THẤT BẠI!";
+  }
+  document.getElementById("endBanner").style.display = "flex";
 }
 
 function update(dt) {
   simTime += dt;
   if (!gameOver) {
-    gold += dt * 14;
-    enemySpawnTimer -= dt;
-    if (enemySpawnTimer <= 0) {
-      enemyWaveCount += 1;
-      const pool = ["Bo_Binh", "Bo_Binh", "RPG", "Ban_Tia", "Phao_Binh", "Xe_Tang", "MLRS"];
-      const waveSize = Math.min(4, 1 + Math.floor(enemyWaveCount / 3));
-      for (let i = 0; i < waveSize; i++) {
-        const pick = pool[(enemyWaveCount + i * 2) % pool.length];
-        applyCmd({ action: "spawn", side: "red", typeId: pick }, true);
+    if (CFG.mode === "pvp" || CFG.mode === "campaign") gold += dt * 13;
+
+    if (CFG.mode === "campaign") {
+      enemySpawnTimer -= dt;
+      if (enemySpawnTimer <= 0) {
+        enemyWaveCount += 1;
+        const pool = ["Bo_Binh", "Bo_Binh", "RPG", "Ban_Tia", "Phao_Binh", "Xe_Tang", "MLRS"];
+        const waveSize = Math.min(4, 1 + Math.floor(enemyWaveCount / 3));
+        for (let i = 0; i < waveSize; i++) {
+          const pick = pool[(enemyWaveCount + i * 2) % pool.length];
+          applyCmd({ action: "spawn", side: "red", typeId: pick }, true);
+        }
+        if (enemyWaveCount % 4 === 1) {
+          applyCmd({ action: "spawn", side: "red", typeId: "Tho_Mo" }, true);
+        }
+        enemySpawnTimer = Math.max(3.2, 7.5 - enemyWaveCount * 0.25);
       }
-      if (enemyWaveCount % 4 === 1) {
-        applyCmd({ action: "spawn", side: "red", typeId: "Tho_Mo" }, true);
-      }
-      enemySpawnTimer = Math.max(3.2, 7.5 - enemyWaveCount * 0.25);
     }
 
     for (const t of turrets) {
@@ -547,40 +571,32 @@ function update(dt) {
 
     for (const e of entities) {
       if (e.cd > 0) e.cd -= dt;
-
       if (e.role === "miner") {
         const mine = nearestMine(e.x, e.y);
         const distMine = Math.hypot(mine.x - e.x, mine.y - e.y);
         if (!e.hold && distMine > 28) {
           e.angle = Math.atan2(mine.y - e.y, mine.x - e.x);
-          e.x += Math.cos(e.angle) * e.spd;
-          e.y += Math.sin(e.angle) * e.spd;
+          e.x += Math.cos(e.angle) * e.spd; e.y += Math.sin(e.angle) * e.spd;
           e.walkPhase += dt * 10;
         } else if (distMine <= 46) {
           e.mineCd -= dt;
           if (e.mineCd <= 0) {
             e.mineCd = 2.6;
-            if (e.side === CFG.side) {
-              gold += 25;
-              addFloatText(e.x, e.y - 16, "+25", "#FACC15");
-            }
+            if (e.side === CFG.side) { gold += 25; addFloatText(e.x, e.y - 16, "+25", "#FACC15"); }
           }
         }
         continue;
       }
-
       if (e.role === "uav") {
         if (!e.hold) {
           const dist = Math.hypot(e.tx - e.x, e.ty - e.y);
           if (dist > 10) {
             e.angle = Math.atan2(e.ty - e.y, e.tx - e.x);
-            e.x += Math.cos(e.angle) * e.spd;
-            e.y += Math.sin(e.angle) * e.spd;
+            e.x += Math.cos(e.angle) * e.spd; e.y += Math.sin(e.angle) * e.spd;
           }
         }
         continue;
       }
-
       const enemies = entities.filter(o => o.side !== e.side);
       let target = null, best = Infinity;
       for (const o of enemies) {
@@ -616,8 +632,7 @@ function update(dt) {
         const dist = Math.hypot(gx - e.x, gy - e.y);
         if (dist > 6) {
           e.angle = Math.atan2(gy - e.y, gx - e.x);
-          e.x += Math.cos(e.angle) * e.spd;
-          e.y += Math.sin(e.angle) * e.spd;
+          e.x += Math.cos(e.angle) * e.spd; e.y += Math.sin(e.angle) * e.spd;
           e.walkPhase += dt * 11;
         }
       }
@@ -666,25 +681,17 @@ function drawBase(x, y, side, hp) {
   ctx.save();
   ctx.fillStyle = "rgba(0,0,0,0.42)";
   ctx.fillRect(x - 36, y - 38, 78, 84);
-
   ctx.fillStyle = isBlue ? "#1e3a8a" : "#7f1d1d";
   ctx.strokeStyle = isBlue ? "#93c5fd" : "#fca5a5";
   ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.roundRect(x - 38, y - 42, 76, 84, 8); ctx.fill(); ctx.stroke();
-
   ctx.fillStyle = isBlue ? "#2563eb" : "#b91c1c";
   ctx.beginPath(); ctx.roundRect(x - 24, y - 26, 48, 52, 5); ctx.fill();
-
-  ctx.fillStyle = "#f8fafc";
-  ctx.font = "bold 11px system-ui";
-  ctx.textAlign = "center";
+  ctx.fillStyle = "#f8fafc"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
   ctx.fillText(isBlue ? "HQ XANH" : "HQ ĐỎ", x, y + 4);
-
   const pct = Math.max(0, hp / 2600);
-  ctx.fillStyle = "#0b1220";
-  ctx.fillRect(x - 40, y - 58, 80, 9);
-  ctx.fillStyle = isBlue ? "#38bdf8" : "#f87171";
-  ctx.fillRect(x - 40, y - 58, 80 * pct, 9);
+  ctx.fillStyle = "#0b1220"; ctx.fillRect(x - 40, y - 58, 80, 9);
+  ctx.fillStyle = isBlue ? "#38bdf8" : "#f87171"; ctx.fillRect(x - 40, y - 58, 80 * pct, 9);
   ctx.restore();
 }
 
@@ -708,8 +715,6 @@ function drawUnitShape(e) {
   ctx.save();
   ctx.translate(e.x, e.y);
   ctx.rotate(e.angle);
-
-  // Bóng đổ chiến dịch
   ctx.fillStyle = "rgba(0,0,0,0.38)";
   ctx.beginPath(); ctx.ellipse(2, 3.5, e.r + 2, e.r * 0.85, 0, 0, Math.PI * 2); ctx.fill();
 
@@ -717,26 +722,19 @@ function drawUnitShape(e) {
     drawTracks(e.r, e.walkPhase * 4);
     ctx.fillStyle = hull; ctx.strokeStyle = trim; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(-e.r * 0.88, -e.r * 0.62, e.r * 1.76, e.r * 1.24, 4); ctx.fill(); ctx.stroke();
-    // Khói/giáp sau + nòng pháo chính
-    ctx.fillStyle = "#cbd5e1";
-    ctx.fillRect(2, -3.5, e.r + 12, 7);
-    ctx.fillStyle = "#334155";
-    ctx.fillRect(e.r + 7, -4.5, 5, 9);
-    ctx.fillStyle = darkHull;
-    ctx.beginPath(); ctx.arc(-2, 0, e.r * 0.48, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#cbd5e1"; ctx.fillRect(2, -3.5, e.r + 12, 7);
+    ctx.fillStyle = "#334155"; ctx.fillRect(e.r + 7, -4.5, 5, 9);
+    ctx.fillStyle = darkHull; ctx.beginPath(); ctx.arc(-2, 0, e.r * 0.48, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   } else if (e.role === "artillery") {
     drawTracks(e.r, e.walkPhase * 3);
     ctx.fillStyle = darkHull; ctx.strokeStyle = trim; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(-e.r * 0.95, -e.r * 0.6, e.r * 1.9, e.r * 1.2, 4); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#fDBA74";
-    ctx.fillRect(0, -4.5, e.r + 15, 9);
-    ctx.fillStyle = hull;
-    ctx.beginPath(); ctx.arc(-4, 0, e.r * 0.42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fdba74"; ctx.fillRect(0, -4.5, e.r + 15, 9);
+    ctx.fillStyle = hull; ctx.beginPath(); ctx.arc(-4, 0, e.r * 0.42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   } else if (e.role === "mlrs") {
     drawTracks(e.r, e.walkPhase * 3);
     ctx.fillStyle = "#1e293b"; ctx.strokeStyle = trim; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(-e.r * 0.95, -e.r * 0.65, e.r * 1.9, e.r * 1.3, 4); ctx.fill(); ctx.stroke();
-    // Giàn phóng rocket 2 hàng
     ctx.fillStyle = isBlue ? "#0284c7" : "#991b1b";
     ctx.fillRect(-e.r * 0.5, -e.r * 0.48, e.r * 1.35, e.r * 0.4);
     ctx.fillRect(-e.r * 0.5, e.r * 0.08, e.r * 1.35, e.r * 0.4);
@@ -746,36 +744,25 @@ function drawUnitShape(e) {
       ctx.fillRect(rx, e.r * 0.22, 2.5, 2.5);
     }
   } else if (e.role === "uav") {
-    // Cánh quạt / cánh delta + vệt sáng
-    ctx.strokeStyle = "rgba(34, 211, 238, 0.35)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.35)"; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(-e.r * 1.4, -e.r * 0.6); ctx.lineTo(-e.r * 0.6, 0); ctx.lineTo(-e.r * 1.4, e.r * 0.6); ctx.stroke();
     ctx.fillStyle = "#0f172a"; ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(e.r + 6, 0);
-    ctx.lineTo(-e.r, -e.r * 1.05);
-    ctx.lineTo(-e.r * 0.4, 0);
-    ctx.lineTo(-e.r, e.r * 1.05);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
+    ctx.moveTo(e.r + 6, 0); ctx.lineTo(-e.r, -e.r * 1.05); ctx.lineTo(-e.r * 0.4, 0); ctx.lineTo(-e.r, e.r * 1.05);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
   } else if (e.role === "miner") {
     const bob = Math.sin(e.walkPhase) * 1.4;
-    // Vai & mũ bảo hộ vàng
     ctx.fillStyle = hull; ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(0, bob * 0.4, e.r * 0.78, e.r * 1.02, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#facc15";
-    ctx.beginPath(); ctx.arc(1, bob * 0.4, e.r * 0.55, 0, Math.PI * 2); ctx.fill();
-    // Cúp/cuốc khai thác
+    ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(1, bob * 0.4, e.r * 0.55, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.moveTo(3, 0); ctx.lineTo(e.r + 5, 0); ctx.stroke();
     ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(e.r + 4, 0, 4.5, -1.1, 1.1); ctx.stroke();
   } else {
-    // Bộ binh / Chống tăng / Bắn tỉa (chiến sĩ có vai + vũ khí)
     const bob = Math.sin(e.walkPhase) * 1.2;
     ctx.fillStyle = hull; ctx.strokeStyle = trim; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(0, bob * 0.4, e.r * 0.75, e.r * 1.05, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
     if (e.role === "rpg") {
       ctx.fillStyle = "#334155"; ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.5;
       ctx.fillRect(-4, -3, e.r + 12, 6); ctx.strokeRect(-4, -3, e.r + 12, 6);
@@ -786,103 +773,65 @@ function drawUnitShape(e) {
       ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(e.r + 8, 0); ctx.stroke();
     }
-
-    ctx.fillStyle = darkHull;
-    ctx.beginPath(); ctx.arc(0, bob * 0.4, e.r * 0.52, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = darkHull; ctx.beginPath(); ctx.arc(0, bob * 0.4, e.r * 0.52, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
-
   ctx.restore();
 }
 
 function draw() {
   ctx.drawImage(terrainCache, 0, 0);
-
   for (const mm of moveMarkers) {
     const r = (1 - mm.life / 0.55) * 20 + 4;
-    ctx.strokeStyle = mm.color;
-    ctx.globalAlpha = Math.max(0, mm.life / 0.55);
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(mm.x, mm.y, r, 0, Math.PI * 2); ctx.stroke();
-    ctx.globalAlpha = 1;
+    ctx.strokeStyle = mm.color; ctx.globalAlpha = Math.max(0, mm.life / 0.55); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(mm.x, mm.y, r, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
   }
-
   drawBase(78, canvas.height / 2, "blue", hpBlue);
   drawBase(canvas.width - 78, canvas.height / 2, "red", hpRed);
-
   for (const t of turrets) {
     if (t.hp <= 0) continue;
     const isBlue = t.side === "blue";
-    ctx.save();
-    ctx.translate(t.x, t.y);
-    ctx.fillStyle = isBlue ? "#1e3a8a" : "#7f1d1d";
-    ctx.strokeStyle = isBlue ? "#93c5fd" : "#fca5a5";
-    ctx.lineWidth = 2;
+    ctx.save(); ctx.translate(t.x, t.y);
+    ctx.fillStyle = isBlue ? "#1e3a8a" : "#7f1d1d"; ctx.strokeStyle = isBlue ? "#93c5fd" : "#fca5a5"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.rotate(t.angle);
-    ctx.fillStyle = "#e2e8f0";
-    ctx.fillRect(0, -3.5, 22, 7);
-    ctx.restore();
-
+    ctx.rotate(t.angle); ctx.fillStyle = "#e2e8f0"; ctx.fillRect(0, -3.5, 22, 7); ctx.restore();
     const pct = t.hp / t.maxHp;
     ctx.fillStyle = "#0b1220"; ctx.fillRect(t.x - 18, t.y - 27, 36, 4);
     ctx.fillStyle = isBlue ? "#38bdf8" : "#f87171"; ctx.fillRect(t.x - 18, t.y - 27, 36 * pct, 4);
   }
-
   for (const e of entities) {
     const hidden = e.canHide && HIDING_SPOTS.some(s => Math.hypot(e.x - s.x, e.y - s.y) <= s.r * 0.85);
     ctx.save();
     if (hidden && e.side !== CFG.side) ctx.globalAlpha = 0.22;
-
     if (e.sel) {
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2.4;
       ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 6, 0, Math.PI * 2); ctx.stroke();
       if (e.rng > 0) {
-        ctx.strokeStyle = "rgba(253, 224, 71, 0.2)";
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath(); ctx.arc(e.x, e.y, e.rng, 0, Math.PI * 2); ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.2)"; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.rng, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       }
     }
-
     drawUnitShape(e);
-
     const hpPct = Math.max(0, e.hp / e.maxHp);
-    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-    ctx.fillRect(e.x - 15, e.y - e.r - 12, 30, 4);
-    ctx.fillStyle = e.side === "blue" ? "#38bdf8" : "#f87171";
-    ctx.fillRect(e.x - 15, e.y - e.r - 12, 30 * hpPct, 4);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.9)"; ctx.fillRect(e.x - 15, e.y - e.r - 12, 30, 4);
+    ctx.fillStyle = e.side === "blue" ? "#38bdf8" : "#f87171"; ctx.fillRect(e.x - 15, e.y - e.r - 12, 30 * hpPct, 4);
     ctx.restore();
   }
-
   for (const p of projectiles) {
-    ctx.strokeStyle = p.color;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = p.color; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.tx, p.ty); ctx.stroke();
   }
-
   for (const pt of particles) {
-    ctx.globalAlpha = Math.max(0, pt.life / 0.38);
-    ctx.fillStyle = pt.color;
-    ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.2, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = Math.max(0, pt.life / 0.38); ctx.fillStyle = pt.color;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
   }
-
   for (const ft of floatingTexts) {
-    ctx.globalAlpha = Math.max(0, ft.life / 0.95);
-    ctx.fillStyle = ft.color;
-    ctx.font = "bold 12px system-ui";
-    ctx.textAlign = "center";
-    ctx.fillText(ft.text, ft.x, ft.y);
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = Math.max(0, ft.life / 0.95); ctx.fillStyle = ft.color;
+    ctx.font = "bold 12px system-ui"; ctx.textAlign = "center"; ctx.fillText(ft.text, ft.x, ft.y); ctx.globalAlpha = 1;
   }
-
   if (fogEnabled && CFG.mode === "pvp") {
     ctx.save();
-    ctx.fillStyle = "rgba(6, 10, 16, 0.54)";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.fillStyle = "#000";
+    ctx.fillStyle = "rgba(6, 10, 16, 0.54)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = "#000";
     const rev = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
     const ownBaseX = CFG.side === "blue" ? 78 : canvas.width - 78;
     rev(ownBaseX, canvas.height / 2, 290);
@@ -890,11 +839,8 @@ function draw() {
     entities.filter(e => e.side === CFG.side).forEach(e => rev(e.x, e.y, e.vision || 190));
     ctx.restore();
   }
-
   if (drag) {
-    ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = "rgba(56, 189, 248, 0.14)"; ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.5;
     const x = Math.min(drag.x1, drag.x2), y = Math.min(drag.y1, drag.y2);
     const w = Math.abs(drag.x2 - drag.x1), h = Math.abs(drag.y2 - drag.y1);
     ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
@@ -923,4 +869,3 @@ html_out = (
     .replace("__UNITS_JSON__", safe_units)
 )
 components.html(html_out, height=760, scrolling=False)
-
