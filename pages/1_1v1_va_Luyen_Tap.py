@@ -20,24 +20,16 @@ UNIT_CONFIG = [
 ]
 
 with st.sidebar:
-    st.title("⚔️ 1v1 Online & Luyện Tập")
-    mode = st.radio("Chế độ:", ["1v1 Online (WebSocket)", "Luyện tập (Sandbox)"])
-    room_code = st.text_input("Mã phòng 1v1", value="PHONG-01")
-    side = st.selectbox("Phe của bạn", ["blue", "red"], format_func=lambda s: "🔵 Phe Xanh (Trái)" if s == "blue" else "🔴 Phe Đỏ (Phải)")
-    relay_url = st.text_input(
-        "URL Relay WebSocket (wss://...)",
-        value="ws://localhost:8765",
-        help="Dùng wss:// từ Render/Railway/Fly.io để 2 máy khác mạng chơi 1v1 qua GitHub.",
-    )
+    st.title("⚔️ Chiến Dịch")
     st.caption("Chuột trái: kéo chọn | Chuột phải: điều quân | 1-8: gọi nhanh | H: giữ vị trí | S: dừng.")
 
-st.markdown(f"### {'🌐 1v1 Online' if mode.startswith('1v1') else '🧪 Chế Độ Luyện Tập'} — Phòng `{room_code}`")
+st.markdown("### ⚔️ Chế Độ Chiến Dịch")
 
 cfg = {
-    "mode": "pvp" if mode.startswith("1v1") else "practice",
-    "room": room_code.strip() or "PHONG-01",
-    "side": side,
-    "relayUrl": relay_url.strip(),
+    "mode": "campaign",
+    "room": "CAMPAIGN",
+    "side": "blue",
+    "relayUrl": "",
     "maxPop": 50,
 }
 
@@ -88,7 +80,7 @@ html_code = """<!DOCTYPE html>
     </div>
   </div>
   <div class="tools" id="spawnBar"></div>
-  <div class="tools" id="sandboxBar" style="display:none;">
+  <div class="tools" id="sandboxBar" style="display:none !important;">
     <button id="btnFog" onclick="toggleFog()">👁️ Fog: TẮT</button>
     <button onclick="addGold(5000)">💰 +5000 Vàng</button>
     <button onclick="healBases()">❤️ Hồi đầy Nhà Chính</button>
@@ -105,9 +97,9 @@ const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
 
 let ws = null;
-let fogEnabled = CFG.mode === "pvp";
-let freeSpawn = CFG.mode === "practice";
-let gold = CFG.mode === "practice" ? 9999 : 400;
+let fogEnabled = false;
+let freeSpawn = false;
+let gold = 450;
 let hpBlue = 2600, hpRed = 2600;
 let gameOver = false;
 let entities = [];
@@ -118,6 +110,8 @@ let floatingTexts = [];
 let moveMarkers = [];
 let drag = null;
 let simTime = 0;
+let enemySpawnTimer = 2.0;
+let enemyWaveCount = 0;
 
 const MINES = [
   { x: 185, y: 105 },
@@ -284,13 +278,7 @@ function syncSandboxButtons() {
   btnFree.classList.toggle("active", freeSpawn);
 }
 
-if (CFG.mode === "practice") {
-  document.getElementById("sandboxBar").style.display = "flex";
-  document.getElementById("netStatus").textContent = "🧪 Luyện tập (Offline)";
-  syncSandboxButtons();
-} else {
-  connectRelay();
-}
+document.getElementById("netStatus").textContent = "⚔️ Chiến dịch (Địch tự spawn)";
 
 function setStatus(txt) { document.getElementById("netStatus").textContent = txt; }
 
@@ -413,9 +401,11 @@ function applyCmd(cmd, fromRemote) {
     entities = []; projectiles = []; particles = []; floatingTexts = []; moveMarkers = [];
     initTurrets();
     hpBlue = 2600; hpRed = 2600;
+    enemySpawnTimer = 2.0;
+    enemyWaveCount = 0;
     gameOver = false;
     document.getElementById("endBanner").style.display = "none";
-    gold = CFG.mode === "practice" ? 9999 : 400;
+    gold = 450;
   }
 }
 
@@ -519,18 +509,28 @@ function finishMatch(winnerSide) {
   gameOver = true;
   const banner = document.getElementById("endBanner");
   const title = document.getElementById("endTitle");
-  if (CFG.mode === "practice") {
-    title.textContent = winnerSide === "blue" ? "🏆 Phe Xanh phá hủy Nhà Chính Đỏ!" : "💥 Nhà Chính Xanh bị phá hủy!";
-  } else {
-    title.textContent = winnerSide === CFG.side ? "🏆 CHIẾN THẮNG!" : "💀 THẤT BẠI!";
-  }
+  title.textContent = winnerSide === "blue" ? "🏆 CHIẾN THẮNG CHIẾN DỊCH!" : "💀 NHÀ CHÍNH XANH BỊ PHÁ HỦY!";
   banner.style.display = "flex";
 }
 
 function update(dt) {
   simTime += dt;
   if (!gameOver) {
-    if (CFG.mode === "pvp") gold += dt * 12;
+    gold += dt * 14;
+    enemySpawnTimer -= dt;
+    if (enemySpawnTimer <= 0) {
+      enemyWaveCount += 1;
+      const pool = ["Bo_Binh", "Bo_Binh", "RPG", "Ban_Tia", "Phao_Binh", "Xe_Tang", "MLRS"];
+      const waveSize = Math.min(4, 1 + Math.floor(enemyWaveCount / 3));
+      for (let i = 0; i < waveSize; i++) {
+        const pick = pool[(enemyWaveCount + i * 2) % pool.length];
+        applyCmd({ action: "spawn", side: "red", typeId: pick }, true);
+      }
+      if (enemyWaveCount % 4 === 1) {
+        applyCmd({ action: "spawn", side: "red", typeId: "Tho_Mo" }, true);
+      }
+      enemySpawnTimer = Math.max(3.2, 7.5 - enemyWaveCount * 0.25);
+    }
 
     for (const t of turrets) {
       if (t.hp <= 0) continue;
