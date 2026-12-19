@@ -297,5 +297,5 @@ requestAnimationFrame(loop);
 </html>
 """
 
-html_out = html_code.replace("__CFG_JSON__", json.dumps(cfg)).replace("__UNITS_JSON__", json.dumps(UNITS))
+html_out = html_code.replace("__CFG_JSON__", json.dumps(cfg)).replace("__UNITS_JSON__", json.dumps(UNIT_CONFIG))
 components.html(html_out, height=690, scrolling=False)
